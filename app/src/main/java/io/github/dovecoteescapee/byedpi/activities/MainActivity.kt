@@ -1125,11 +1125,27 @@ class MainActivity : BaseActivity() {
             disconnectAllServices()
         }
 
-        binding.m3SwitchByedpi.setOnClickListener { toggleByeDpi() }
-        binding.m3CardByedpi.setOnClickListener { toggleByeDpi() }
+        binding.m3SwitchByedpi.setOnClickListener {
+            setSwitchLoading(binding.m3SwitchByedpi, binding.m3ProgressByedpi, true)
+            toggleByeDpi()
+        }
+        binding.m3CardByedpi.setOnClickListener {
+            setSwitchLoading(binding.m3SwitchByedpi, binding.m3ProgressByedpi, true)
+            toggleByeDpi()
+        }
 
-        binding.m3SwitchWarp.setOnClickListener { toggleWarp() }
-        binding.m3CardWarp.setOnClickListener { toggleWarp() }
+        binding.m3SwitchWarp.setOnClickListener {
+            setSwitchLoading(binding.m3SwitchWarp, binding.m3ProgressWarp, true)
+            toggleWarp()
+        }
+        binding.m3ProgressWarp.setOnClickListener {
+            WarpVpnService.stop(this)
+            Toast.makeText(this, "Подключение WARP отменено", Toast.LENGTH_SHORT).show()
+        }
+        binding.m3CardWarp.setOnClickListener {
+            setSwitchLoading(binding.m3SwitchWarp, binding.m3ProgressWarp, true)
+            toggleWarp()
+        }
 
         binding.m3BtnWarpModeMasque.alpha = 0.55f
 
@@ -1219,15 +1235,27 @@ class MainActivity : BaseActivity() {
             showTelegramFixDialog()
         }
 
-        binding.m3SwitchVless.setOnClickListener { toggleVless() }
-        binding.m3CardVless.setOnClickListener { toggleVless() }
+        binding.m3SwitchVless.setOnClickListener {
+            setSwitchLoading(binding.m3SwitchVless, binding.m3ProgressVless, true)
+            toggleVless()
+        }
+        binding.m3CardVless.setOnClickListener {
+            setSwitchLoading(binding.m3SwitchVless, binding.m3ProgressVless, true)
+            toggleVless()
+        }
         binding.m3BtnVlessServers.setOnClickListener {
             startActivity(Intent(this, VlessListActivity::class.java))
         }
 
 
-        binding.m3SwitchTg.setOnClickListener { toggleTgProxy() }
-        binding.m3CardTg.setOnClickListener { toggleTgProxy() }
+        binding.m3SwitchTg.setOnClickListener {
+            setSwitchLoading(binding.m3SwitchTg, binding.m3ProgressTg, true)
+            toggleTgProxy()
+        }
+        binding.m3CardTg.setOnClickListener {
+            setSwitchLoading(binding.m3SwitchTg, binding.m3ProgressTg, true)
+            toggleTgProxy()
+        }
         binding.m3BtnTgOpen.setOnClickListener {
             if (!TgWsProxyService.isRunning.value) {
                 TgWsProxyService.start(this)
@@ -1589,7 +1617,43 @@ class MainActivity : BaseActivity() {
             }
         }
 
+        val warpStatusStr = WarpVpnService.connectionStatus.value
+        val isWarpConnectingNow = warpStatusStr.contains("Подключ", ignoreCase = true) ||
+            warpStatusStr.contains("Запуск", ignoreCase = true) ||
+            warpStatusStr.contains("Проверка", ignoreCase = true) ||
+            warpStatusStr.contains("Попытка", ignoreCase = true)
+
+        binding.m3ProgressByedpi.visibility = View.GONE
+        binding.m3SwitchByedpi.visibility = View.VISIBLE
+        if (isWarpConnectingNow) {
+            binding.m3ProgressWarp.visibility = View.VISIBLE
+            binding.m3SwitchWarp.visibility = View.GONE
+        } else {
+            binding.m3ProgressWarp.visibility = View.GONE
+            binding.m3SwitchWarp.visibility = View.VISIBLE
+        }
+        binding.m3ProgressVless.visibility = View.GONE
+        binding.m3SwitchVless.visibility = View.VISIBLE
+        binding.m3ProgressTg.visibility = View.GONE
+        binding.m3SwitchTg.visibility = View.VISIBLE
+
         updateRealtimeTrafficSpeed()
+    }
+
+    private fun setSwitchLoading(switchView: View, progressView: View, loading: Boolean) {
+        if (loading) {
+            switchView.visibility = View.GONE
+            progressView.visibility = View.VISIBLE
+            progressView.postDelayed({
+                if (progressView.visibility == View.VISIBLE) {
+                    progressView.visibility = View.GONE
+                    switchView.visibility = View.VISIBLE
+                }
+            }, 3500)
+        } else {
+            progressView.visibility = View.GONE
+            switchView.visibility = View.VISIBLE
+        }
     }
 
     private var lastRxBytes: Long = 0L

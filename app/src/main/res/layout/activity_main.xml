@@ -394,6 +394,14 @@
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp" />
 
+                        <ProgressBar
+                            android:id="@+id/m3_progress_byedpi"
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:layout_marginStart="12dp"
+                            android:indeterminate="true"
+                            android:visibility="gone" />
+
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -471,6 +479,14 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="8dp" />
+
+                            <ProgressBar
+                                android:id="@+id/m3_progress_warp"
+                                android:layout_width="28dp"
+                                android:layout_height="28dp"
+                                android:layout_marginStart="12dp"
+                                android:indeterminate="true"
+                                android:visibility="gone" />
                         </LinearLayout>
 
                         <!-- Переключатель протокола: MASQUE (HTTP/3) vs AWG 3.1 -->
@@ -635,6 +651,14 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="8dp" />
+
+                            <ProgressBar
+                                android:id="@+id/m3_progress_vless"
+                                android:layout_width="28dp"
+                                android:layout_height="28dp"
+                                android:layout_marginStart="12dp"
+                                android:indeterminate="true"
+                                android:visibility="gone" />
                         </LinearLayout>
 
                         <!-- Кнопка перехода к списку серверов и подписок -->
@@ -734,6 +758,14 @@
                             android:id="@+id/m3_switch_tg"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content" />
+
+                        <ProgressBar
+                            android:id="@+id/m3_progress_tg"
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:layout_marginStart="8dp"
+                            android:indeterminate="true"
+                            android:visibility="gone" />
 
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
