@@ -298,6 +298,12 @@ class AppearanceActivity : AppCompatActivity() {
             AppearanceManager.setAnimationsEnabled(this, isChecked)
             showRestartBanner()
         }
+
+        binding.switchWinterMode.isChecked = AppearanceManager.isWinterMode(this)
+        binding.switchWinterMode.setOnCheckedChangeListener { _, isChecked ->
+            AppearanceManager.setWinterMode(this, isChecked)
+            showRestartBanner()
+        }
     }
 
     private fun updatePreview() {

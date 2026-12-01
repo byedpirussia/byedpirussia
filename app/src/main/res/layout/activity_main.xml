@@ -43,6 +43,13 @@
             android:paddingTop="8dp"
             android:paddingBottom="48dp">
 
+            <io.github.dovecoteescapee.byedpi.views.GarlandView
+                android:id="@+id/garland_top"
+                android:layout_width="match_parent"
+                android:layout_height="34dp"
+                android:layout_marginBottom="4dp"
+                android:visibility="gone" />
+
             <!-- 1. НОВЫЙ ФЛАГМАНСКИЙ HERO CARD 1.6.5 (ЦЕНТР УПРАВЛЕНИЯ) -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/m3_hero_card"
@@ -1122,5 +1129,14 @@
             </LinearLayout>
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
+
+    <io.github.dovecoteescapee.byedpi.views.WinterOverlayView
+        android:id="@+id/winter_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clickable="false"
+        android:elevation="20dp"
+        android:focusable="false"
+        android:visibility="gone" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

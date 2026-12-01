@@ -43,7 +43,7 @@ object AppearanceManager {
         prefs(context).getString(KEY_THEME_MODE, "system") ?: "system"
 
     fun setThemeMode(context: Context, mode: String) =
-        prefs(context).edit { putString(KEY_THEME_MODE, mode) }
+        prefs(context).edit(commit = true) { putString(KEY_THEME_MODE, mode) }
 
     fun getFontMode(context: Context): String =
         prefs(context).getString(KEY_FONT_MODE, "google_sans") ?: "google_sans"
@@ -74,6 +74,12 @@ object AppearanceManager {
 
     fun setAnimationsEnabled(context: Context, enabled: Boolean) =
         prefs(context).edit { putBoolean(KEY_ANIMATIONS, enabled) }
+
+    fun isWinterMode(context: Context): Boolean =
+        prefs(context).getBoolean("winter_mode", false)
+
+    fun setWinterMode(context: Context, enabled: Boolean) =
+        prefs(context).edit { putBoolean("winter_mode", enabled) }
 
     fun getLanguage(context: Context): String =
         prefs(context).getString(KEY_LANGUAGE, "system") ?: "system"

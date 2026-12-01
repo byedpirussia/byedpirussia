@@ -1,0 +1,25 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Trunk -->
+    <path
+        android:fillColor="#6D4C41"
+        android:pathData="M21,38h6v6h-6z" />
+    <!-- Tree tiers (bright festive green) -->
+    <path
+        android:fillColor="#2E7D32"
+        android:pathData="M24,6 L14,19 L19,19 L11,29 L17,29 L9,38 L39,38 L31,29 L37,29 L29,19 L34,19 Z" />
+    <!-- Glowing Golden Star -->
+    <path
+        android:fillColor="#FFD54F"
+        android:pathData="M24,2 L25.5,5.5 L29,5.8 L26.3,8.1 L27.1,11.5 L24,9.7 L20.9,11.5 L21.7,8.1 L19,5.8 L22.5,5.5 Z" />
+    <!-- Lit Ornaments -->
+    <path android:fillColor="#FF5252" android:pathData="M21,16 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
+    <path android:fillColor="#40C4FF" android:pathData="M27,21 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
+    <path android:fillColor="#FFD740" android:pathData="M18,26 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
+    <path android:fillColor="#FF80AB" android:pathData="M26,30 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
+    <path android:fillColor="#69F0AE" android:pathData="M16,34 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
+    <path android:fillColor="#FF5252" android:pathData="M31,34 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
+</vector>

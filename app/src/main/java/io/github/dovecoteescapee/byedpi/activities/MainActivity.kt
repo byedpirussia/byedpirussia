@@ -188,6 +188,8 @@ class MainActivity : BaseActivity() {
         setContentView(binding.root)
         io.github.dovecoteescapee.byedpi.utility.AppearanceManager.applyPostInflation(this)
         io.github.dovecoteescapee.byedpi.utility.UpdateManager.checkForUpdates(this)
+        updateWinterOverlay()
+        showSeasonalAnnouncements()
         if (io.github.dovecoteescapee.byedpi.warp.WarpConfigManager.isAutoGen24hEnabled(this)) {
             val lastGen = io.github.dovecoteescapee.byedpi.warp.WarpConfigManager.getLastAutoGenTime(this)
             if (System.currentTimeMillis() - lastGen >= 24L * 3600L * 1000L) {
@@ -1459,8 +1461,13 @@ class MainActivity : BaseActivity() {
 
             binding.m3StatusCircle.setCardBackgroundColor(colorPrimaryContainer)
             binding.m3StatusCircle.strokeColor = colorPrimary
-            binding.m3StatusIcon.setImageResource(R.drawable.ic_shield_check_24)
-            binding.m3StatusIcon.imageTintList = ColorStateList.valueOf(colorOnPrimaryContainer)
+            if (io.github.dovecoteescapee.byedpi.utility.AppearanceManager.isWinterMode(this)) {
+                binding.m3StatusIcon.setImageResource(R.drawable.ic_winter_tree_on)
+                binding.m3StatusIcon.imageTintList = null
+            } else {
+                binding.m3StatusIcon.setImageResource(R.drawable.ic_shield_check_24)
+                binding.m3StatusIcon.imageTintList = ColorStateList.valueOf(colorOnPrimaryContainer)
+            }
             binding.m3StatusTitle.text = getString(R.string.m3_status_protected)
             binding.m3StatusTitle.setTextColor(colorPrimary)
 
@@ -1483,8 +1490,13 @@ class MainActivity : BaseActivity() {
 
             binding.m3StatusCircle.setCardBackgroundColor(colorSurface)
             binding.m3StatusCircle.strokeColor = colorOutlineVariant
-            binding.m3StatusIcon.setImageResource(R.drawable.ic_shield_off_24)
-            binding.m3StatusIcon.imageTintList = ColorStateList.valueOf(colorOutline)
+            if (io.github.dovecoteescapee.byedpi.utility.AppearanceManager.isWinterMode(this)) {
+                binding.m3StatusIcon.setImageResource(R.drawable.ic_winter_tree_off)
+                binding.m3StatusIcon.imageTintList = null
+            } else {
+                binding.m3StatusIcon.setImageResource(R.drawable.ic_shield_off_24)
+                binding.m3StatusIcon.imageTintList = ColorStateList.valueOf(colorOutline)
+            }
             binding.m3StatusTitle.text = getString(R.string.m3_status_unprotected)
             binding.m3StatusTitle.setTextColor(colorOnSurface)
             binding.m3StatusSubtitle.text = getString(R.string.m3_status_subtitle_all_disabled)
@@ -1765,6 +1777,56 @@ class MainActivity : BaseActivity() {
             }
             .setNegativeButton("Отмена", null)
             .show()
+    }
+
+    private fun updateWinterOverlay() {
+        val winter = io.github.dovecoteescapee.byedpi.utility.AppearanceManager.isWinterMode(this)
+        binding.winterOverlay.visibility = if (winter) View.VISIBLE else View.GONE
+        binding.garlandTop.visibility = if (winter) View.VISIBLE else View.GONE
+    }
+
+    private fun showSeasonalAnnouncements() {
+        val prefs = getSharedPreferences("seasonal_announcements", MODE_PRIVATE)
+        val cal = java.util.Calendar.getInstance()
+        val month = cal.get(java.util.Calendar.MONTH)
+        val day = cal.get(java.util.Calendar.DAY_OF_MONTH)
+        val isNewYearWindow =
+            (month == java.util.Calendar.DECEMBER && day == 31) ||
+                (month == java.util.Calendar.JANUARY && day == 1)
+
+        if (isNewYearWindow && !prefs.getBoolean("newyear_2026_2027_shown", false)) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("🎄 С Новым годом!")
+                .setMessage(
+                    "Поздравляем вас с наступающим (хотя для вас это может быть уже прошедший) Новым годом!\n\n" +
+                        "Желаем стабильного соединения, свободы в сети и побольше радостных моментов."
+                )
+                .setPositiveButton("С праздником!") { dialog, _ -> dialog.dismiss() }
+                .setOnDismissListener {
+                    prefs.edit().putBoolean("newyear_2026_2027_shown", true).apply()
+                    io.github.dovecoteescapee.byedpi.utility.AppearanceManager.setWinterMode(this, true)
+                    updateWinterOverlay()
+                }
+                .show()
+            return
+        }
+
+        if (!prefs.getBoolean("winter_welcome_1_7newyear_shown", false)) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("❄️ Зимнее обновление!")
+                .setMessage(
+                    "Мы очень рады, что вы с нами!\n\n" +
+                        "Спасибо за поддержку и доверие — оставайтесь на связи без ограничений этой зимой."
+                )
+                .setPositiveButton("Отлично") { dialog, _ -> dialog.dismiss() }
+                .setOnDismissListener {
+                    prefs.edit().putBoolean("winter_welcome_1_7newyear_shown", true).apply()
+                    io.github.dovecoteescapee.byedpi.utility.AppearanceManager.setWinterMode(this, true)
+                    updateWinterOverlay()
+                    updateM3State()
+                }
+                .show()
+        }
     }
 
     private fun dpToPx(dp: Float): Int = (dp * resources.displayMetrics.density).toInt()
