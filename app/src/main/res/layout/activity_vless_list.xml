@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/coordinator_layout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -12,218 +11,258 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="?attr/colorSurface"
-        app:elevation="0dp"
-        app:liftOnScroll="true">
+        app:elevation="0dp">
 
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
-            app:title="@string/vless_servers_title"
-            app:titleTextAppearance="@style/TextAppearance.Material3.TitleLarge"
-            app:navigationIcon="@drawable/ic_arrow_back_24" />
+            app:navigationIcon="@drawable/ic_arrow_back_24"
+            app:navigationIconTint="?attr/colorOnSurface"
+            app:title="Серверы (Xray / SingBox)"
+            app:titleTextAppearance="?attr/textAppearanceTitleLarge"
+            app:titleTextColor="?attr/colorOnSurface" />
 
-        <!-- Кнопки действий -->
-        <LinearLayout
+        <!-- Expressive M3 Action Pills -->
+        <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
+            android:clipToPadding="false"
             android:paddingHorizontal="16dp"
-            android:paddingVertical="8dp"
-            android:gravity="center">
+            android:paddingTop="4dp"
+            android:paddingBottom="10dp"
+            android:scrollbars="none">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_add_key"
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="0dp"
+            <LinearLayout
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:minHeight="42dp"
-                android:layout_weight="1"
-                android:layout_marginEnd="4dp"
-                android:text="@string/vless_btn_add_key"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                app:cornerRadius="14dp" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_add_sub"
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:minHeight="42dp"
-                android:layout_weight="1.1"
-                android:layout_marginHorizontal="4dp"
-                android:text="@string/vless_btn_add_sub"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                app:cornerRadius="14dp" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_add_key"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="8dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingHorizontal="16dp"
+                    android:text="+ Ключ"
+                    android:textAllCaps="false"
+                    android:textSize="13sp"
+                    app:cornerRadius="20dp" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_add_chain"
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:minHeight="42dp"
-                android:layout_weight="1.1"
-                android:layout_marginEnd="4dp"
-                android:text="@string/vless_btn_add_chain"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                app:cornerRadius="14dp" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_add_sub"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="8dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingHorizontal="16dp"
+                    android:text="+ Подписка"
+                    android:textAllCaps="false"
+                    android:textSize="13sp"
+                    app:cornerRadius="20dp" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_test_ping"
-                style="@style/Widget.Material3.Button"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:minHeight="42dp"
-                android:layout_weight="1"
-                android:text="@string/vless_btn_ping"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                app:cornerRadius="14dp" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_add_chain"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="8dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingHorizontal="16dp"
+                    android:text="⛓️ Цепочка"
+                    android:textAllCaps="false"
+                    android:textSize="13sp"
+                    app:cornerRadius="20dp" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_ping_method_settings"
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="42dp"
-                android:layout_height="wrap_content"
-                android:minHeight="42dp"
-                android:padding="0dp"
-                android:layout_marginStart="4dp"
-                android:text="⚙️"
-                android:textSize="14sp"
-                app:cornerRadius="14dp" />
-        </LinearLayout>
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_test_ping"
+                    style="@style/Widget.Material3.Button"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="8dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingHorizontal="16dp"
+                    android:text="⚡ Пинг всех"
+                    android:textAllCaps="false"
+                    android:textSize="13sp"
+                    app:cornerRadius="20dp" />
 
-        <!-- Прогресс батчевого пинга серверов -->
-        <LinearLayout
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_ping_method_settings"
+                    style="@style/Widget.Material3.Button.IconButton.Outlined"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:contentDescription="Метод пинга"
+                    app:cornerRadius="20dp"
+                    app:icon="@drawable/ic_tune_24"
+                    app:iconSize="18dp" />
+            </LinearLayout>
+        </HorizontalScrollView>
+
+        <!-- Batch Ping Progress Banner -->
+        <com.google.android.material.card.MaterialCardView
             android:id="@+id/ping_progress_bar_container"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingHorizontal="16dp"
-            android:paddingBottom="6dp"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginBottom="8dp"
             android:visibility="gone"
-            tools:visibility="visible">
+            app:cardBackgroundColor="?attr/colorPrimaryContainer"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="0dp"
+            app:strokeWidth="0dp">
 
-            <com.google.android.material.progressindicator.LinearProgressIndicator
-                android:id="@+id/ping_progress_indicator"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:indeterminate="false"
-                app:trackCornerRadius="4dp" />
+                android:orientation="vertical"
+                android:padding="12dp">
 
-            <TextView
-                android:id="@+id/tv_ping_batch_status"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:textSize="11sp"
-                android:textColor="?attr/colorPrimary"
-                tools:text="Проверка пакета 1: серверы 1–10 из 35..." />
-        </LinearLayout>
+                <com.google.android.material.progressindicator.LinearProgressIndicator
+                    android:id="@+id/ping_progress_indicator"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:trackCornerRadius="4dp" />
 
-        <!-- Горизонтальная прокручиваемая панель вкладок подписок -->
+                <TextView
+                    android:id="@+id/tv_ping_batch_status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:textColor="?attr/colorOnPrimaryContainer"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- M3 Pill TabLayout -->
         <com.google.android.material.tabs.TabLayout
             android:id="@+id/tab_layout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="?attr/colorSurface"
+            android:layout_marginHorizontal="12dp"
+            android:layout_marginBottom="6dp"
+            android:background="@android:color/transparent"
+            app:tabIndicatorColor="?attr/colorPrimary"
+            app:tabIndicatorFullWidth="false"
+            app:tabIndicatorHeight="3dp"
             app:tabMode="scrollable"
-            app:tabGravity="start"
-            app:tabIndicatorAnimationMode="elastic"
             app:tabSelectedTextColor="?attr/colorPrimary"
-            app:tabTextColor="?attr/colorOutline" />
+            app:tabTextColor="?attr/colorOnSurfaceVariant" />
 
-        <!-- Панель управления выбранной подпиской (Обновить / Удалить подписку + Трафик/Срок) -->
+        <!-- Subscription Control Card -->
         <LinearLayout
             android:id="@+id/sub_control_bar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingHorizontal="16dp"
-            android:paddingVertical="4dp"
-            android:visibility="gone"
-            tools:visibility="visible">
+            android:paddingBottom="8dp"
+            android:visibility="gone">
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-
-                <TextView
-                    android:id="@+id/tv_sub_info"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:textSize="12sp"
-                    android:textColor="?attr/colorOutline"
-                    android:maxLines="1"
-                    android:ellipsize="middle"
-                    tools:text="https://domain.com/sub/..." />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btn_refresh_sub"
-                    style="@style/Widget.Material3.Button.TextButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/vless_btn_refresh_sub"
-                    android:textSize="12sp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btn_delete_sub"
-                    style="@style/Widget.Material3.Button.TextButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textColor="?attr/colorError"
-                    android:text="@string/vless_btn_delete_sub"
-                    android:textSize="12sp" />
-            </LinearLayout>
-
-            <!-- Карточка с остатком гигабайт и дней подписки (как в Happ) -->
             <com.google.android.material.card.MaterialCardView
-                android:id="@+id/card_sub_user_info"
-                style="@style/Widget.Material3.CardView.Filled"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:layout_marginBottom="4dp"
-                app:cardCornerRadius="14dp"
-                app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
-                android:visibility="gone"
-                tools:visibility="visible">
+                app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+                app:cardCornerRadius="20dp"
+                app:cardElevation="0dp"
+                app:strokeColor="?attr/colorOutlineVariant"
+                app:strokeWidth="1dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:paddingHorizontal="12dp"
-                    android:paddingVertical="8dp">
+                    android:orientation="vertical"
+                    android:padding="12dp">
 
-                    <TextView
-                        android:id="@+id/tv_sub_traffic_badge"
-                        android:layout_width="0dp"
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:textSize="12sp"
-                        android:textStyle="bold"
-                        android:textColor="?attr/colorPrimary"
-                        tools:text="📊 45.2 / 100.0 ГБ" />
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
 
-                    <TextView
-                        android:id="@+id/tv_sub_expire_badge"
-                        android:layout_width="wrap_content"
+                        <TextView
+                            android:id="@+id/tv_sub_info"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_refresh_sub"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="34dp"
+                            android:layout_marginEnd="6dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:paddingHorizontal="12dp"
+                            android:text="Обновить"
+                            android:textAllCaps="false"
+                            android:textSize="12sp"
+                            app:cornerRadius="17dp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_delete_sub"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="34dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:paddingHorizontal="12dp"
+                            android:text="Удалить"
+                            android:textAllCaps="false"
+                            android:textColor="?attr/colorError"
+                            android:textSize="12sp"
+                            app:cornerRadius="17dp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/card_sub_user_info"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:textSize="12sp"
-                        android:textColor="?attr/colorOutline"
-                        tools:text="⏳ Осталось 22 дн." />
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:id="@+id/tv_sub_traffic_badge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="8dp"
+                            android:background="@drawable/bg_nav_pill_active"
+                            android:paddingHorizontal="10dp"
+                            android:paddingVertical="4dp"
+                            android:textColor="?attr/colorOnPrimaryContainer"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tv_sub_expire_badge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_nav_pill_active"
+                            android:paddingHorizontal="10dp"
+                            android:paddingVertical="4dp"
+                            android:textColor="?attr/colorOnPrimaryContainer"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
-
     </com.google.android.material.appbar.AppBarLayout>
 
     <FrameLayout
@@ -237,26 +276,29 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
-            android:paddingBottom="24dp"
-            tools:listitem="@layout/item_vless_server" />
+            android:paddingHorizontal="14dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="28dp" />
 
         <TextView
             android:id="@+id/tv_empty"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:text="@string/vless_no_servers"
-            android:textColor="?attr/colorOutline"
-            android:textSize="14sp"
+            android:gravity="center"
+            android:padding="32dp"
+            android:text="Список серверов пуст.\nДобавьте ключ или подписку сверху."
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="15sp"
             android:visibility="gone" />
 
-        <ProgressBar
+        <com.google.android.material.progressindicator.CircularProgressIndicator
             android:id="@+id/progress_bar"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
+            android:indeterminate="true"
             android:visibility="gone" />
-
     </FrameLayout>
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

@@ -7,6 +7,14 @@ import android.widget.Toast
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import io.github.dovecoteescapee.byedpi.data.AppStatus
+import io.github.dovecoteescapee.byedpi.data.Mode
+import io.github.dovecoteescapee.byedpi.services.ServiceManager
+import io.github.dovecoteescapee.byedpi.services.appStatus
+import io.github.dovecoteescapee.byedpi.strategy.Strategy
+import io.github.dovecoteescapee.byedpi.strategy.StrategyBenchmark
+import kotlinx.coroutines.delay
 import io.github.dovecoteescapee.byedpi.R
 import io.github.dovecoteescapee.byedpi.databinding.ActivityUnifiedSettingsBinding
 import io.github.dovecoteescapee.byedpi.splittunnel.SplitTunnelActivity
@@ -102,6 +110,24 @@ class UnifiedSettingsActivity : BaseActivity() {
             startActivity(Intent(this, AppearanceActivity::class.java))
         }
 
+        binding.btnOtherCamouflage.setOnClickListener {
+            val modes = io.github.dovecoteescapee.byedpi.security.CamouflageManager.DisguiseMode.entries.toTypedArray()
+            val labels = modes.map { io.github.dovecoteescapee.byedpi.security.CamouflageManager.getDisguiseTitle(this, it) }.toTypedArray()
+            val current = io.github.dovecoteescapee.byedpi.security.CamouflageManager.getCurrentDisguise(this)
+            val checkedIndex = modes.indexOf(current).coerceAtLeast(0)
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.disguise_dialog_title)
+                .setSingleChoiceItems(labels, checkedIndex) { dialog, which ->
+                    val selectedMode = modes[which]
+                    val success = io.github.dovecoteescapee.byedpi.security.CamouflageManager.applyDisguise(this, selectedMode)
+                    if (success) {
+                        Toast.makeText(this, getString(R.string.disguise_applied_toast, labels[which]), Toast.LENGTH_SHORT).show()
+                    }
+                    dialog.dismiss()
+                }
+                .setNegativeButton("Отмена", null)
+                .show()
+        }
         binding.btnOtherSplit.setOnClickListener {
             val items = arrayOf(
                 "Раздельное туннелирование приложений",
@@ -238,54 +264,240 @@ class UnifiedSettingsActivity : BaseActivity() {
     }
 
     private fun showPresetStrategiesDialog() {
-        val presets = listOf(
-            "Анти-ТСПУ 2026 (Fake TTL 3 + MultiSplit)" to "--split 1 --disorder 1 --fake -1 --ttl 3",
-            "YouTube + Discord (TLS Record + Split)" to "--tlsrec 1+s --split 2 --disorder 1",
-            "Мягкий обход (Disorder + OOB)" to "--disorder 1 --oob 1",
-            "Агрессивный (Fake + Split + Disorder)" to "--fake -1 --ttl 4 --split 1 --disorder 3"
-        )
-        val names = presets.map { it.first }.toTypedArray()
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle("Готовые стратегии")
+        val strategies = io.github.dovecoteescapee.byedpi.strategy.StrategyCatalog.strategies
+        val names = strategies.mapIndexed { idx, s -> "${idx + 1}. ${s.name}" }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Готовые стратегии (${strategies.size})")
             .setItems(names) { _, idx ->
-                val prefs = getSharedPreferences("io.github.dovecoteescapee.byedpi_preferences", MODE_PRIVATE)
-                prefs.edit()
-                    .putString("byedpi_cmd_args", presets[idx].second)
-                    .putBoolean("byedpi_enable_cmd_settings", true)
-                    .apply()
-                Toast.makeText(this, "Применено: ${presets[idx].first}", Toast.LENGTH_SHORT).show()
-            }
-            .show()
-    }
-
-    private fun showStrategyBuilderDialog() {
-        val options = arrayOf(
-            "--split 1 (Разделение пакетов)",
-            "--disorder 1 (Сбой порядка)",
-            "--fake -1 (Фейковый пакет)",
-            "--ttl 3 (Ограничение TTL = 3)",
-            "--tlsrec 1+s (Разделение TLS Record)"
-        )
-        val flags = arrayOf("--split 1", "--disorder 1", "--fake -1", "--ttl 3", "--tlsrec 1+s")
-        val checked = booleanArrayOf(true, true, false, false, false)
-
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle("Конструктор стратегий")
-            .setMultiChoiceItems(options, checked) { _, which, isChecked ->
-                checked[which] = isChecked
-            }
-            .setPositiveButton("Применить") { _, _ ->
-                val cmd = flags.filterIndexed { i, _ -> checked[i] }.joinToString(" ")
-                val prefs = getSharedPreferences("io.github.dovecoteescapee.byedpi_preferences", MODE_PRIVATE)
-                prefs.edit()
-                    .putString("byedpi_cmd_args", cmd)
-                    .putBoolean("byedpi_enable_cmd_settings", true)
-                    .apply()
-                Toast.makeText(this, "Сохранено: $cmd", Toast.LENGTH_SHORT).show()
+                val selected = strategies[idx]
+                StrategyBenchmark(this).applyStrategy(selected)
+                Toast.makeText(this, "Применено: ${selected.name}", Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton("Отмена", null)
             .show()
     }
+
+    private fun showStrategyBuilderDialog() {
+        val dialogView = layoutInflater.inflate(R.layout.dialog_strategy_builder, null)
+        val tvPreview = dialogView.findViewById<android.widget.TextView>(R.id.tv_preview_cmd)
+        val tvTtl = dialogView.findViewById<android.widget.TextView>(R.id.tv_ttl_val)
+        val tvSplit = dialogView.findViewById<android.widget.TextView>(R.id.tv_split_val)
+        val tvDisorder = dialogView.findViewById<android.widget.TextView>(R.id.tv_disorder_val)
+        val tvTestResult = dialogView.findViewById<android.widget.TextView>(R.id.tv_test_result)
+
+        val chipGroupPresets = dialogView.findViewById<com.google.android.material.chip.ChipGroup>(R.id.chip_group_presets)
+        val switchFake = dialogView.findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.switch_fake)
+        val sliderTtl = dialogView.findViewById<com.google.android.material.slider.Slider>(R.id.slider_ttl)
+        val etFakeSni = dialogView.findViewById<com.google.android.material.textfield.TextInputEditText>(R.id.et_fake_sni)
+
+        val sliderSplit = dialogView.findViewById<com.google.android.material.slider.Slider>(R.id.slider_split)
+        val switchSplitSni = dialogView.findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.switch_split_sni)
+
+        val sliderDisorder = dialogView.findViewById<com.google.android.material.slider.Slider>(R.id.slider_disorder)
+        val switchDisorderSni = dialogView.findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.switch_disorder_sni)
+
+        val switchTlsRec = dialogView.findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.switch_tlsrec)
+        val switchOob = dialogView.findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.switch_oob)
+        val switchSack = dialogView.findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.switch_sack)
+        val switchFakeUdp = dialogView.findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.switch_fake_udp)
+
+        val btnTest = dialogView.findViewById<com.google.android.material.button.MaterialButton>(R.id.btn_test_strategy)
+        val btnApply = dialogView.findViewById<com.google.android.material.button.MaterialButton>(R.id.btn_apply_strategy)
+
+        fun updatePreview(): String {
+            val parts = mutableListOf<String>()
+
+            if (switchFake.isChecked) {
+                parts.add("-f-1")
+                val ttl = sliderTtl.value.toInt()
+                parts.add("-t$ttl")
+                val sni = etFakeSni.text?.toString()?.trim().orEmpty()
+                if (sni.isNotEmpty()) {
+                    parts.add("-n $sni")
+                }
+            }
+
+            val splitVal = sliderSplit.value.toInt()
+            val splitSuffix = if (switchSplitSni.isChecked) "+s" else ""
+            parts.add("-s$splitVal$splitSuffix")
+
+            val disorderVal = sliderDisorder.value.toInt()
+            if (disorderVal > 0) {
+                val disSuffix = if (switchDisorderSni.isChecked) "+s" else ""
+                parts.add("-d$disorderVal$disSuffix")
+            }
+
+            if (switchTlsRec.isChecked) {
+                parts.add("-r1+s")
+            }
+            if (switchOob.isChecked) {
+                parts.add("-o1")
+            }
+            if (switchSack.isChecked) {
+                parts.add("-S")
+            }
+            if (switchFakeUdp.isChecked) {
+                parts.add("-a1")
+            }
+
+            val result = parts.joinToString(" ")
+            tvPreview.text = result
+            return result
+        }
+
+        sliderTtl.addOnChangeListener { _, value, _ ->
+            tvTtl.text = value.toInt().toString()
+            updatePreview()
+        }
+        sliderSplit.addOnChangeListener { _, value, _ ->
+            val suffix = if (switchSplitSni.isChecked) "+s" else ""
+            tvSplit.text = "${value.toInt()}$suffix"
+            updatePreview()
+        }
+        switchSplitSni.setOnCheckedChangeListener { _, isChecked ->
+            val suffix = if (isChecked) "+s" else ""
+            tvSplit.text = "${sliderSplit.value.toInt()}$suffix"
+            updatePreview()
+        }
+        sliderDisorder.addOnChangeListener { _, value, _ ->
+            val suffix = if (switchDisorderSni.isChecked) "+s" else ""
+            tvDisorder.text = if (value.toInt() == 0) "Выкл" else "${value.toInt()}$suffix"
+            updatePreview()
+        }
+        switchDisorderSni.setOnCheckedChangeListener { _, isChecked ->
+            val suffix = if (isChecked) "+s" else ""
+            val v = sliderDisorder.value.toInt()
+            tvDisorder.text = if (v == 0) "Выкл" else "$v$suffix"
+            updatePreview()
+        }
+
+        switchFake.setOnCheckedChangeListener { _, _ -> updatePreview() }
+        switchTlsRec.setOnCheckedChangeListener { _, _ -> updatePreview() }
+        switchOob.setOnCheckedChangeListener { _, _ -> updatePreview() }
+        switchSack.setOnCheckedChangeListener { _, _ -> updatePreview() }
+        switchFakeUdp.setOnCheckedChangeListener { _, _ -> updatePreview() }
+        etFakeSni.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { updatePreview() }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+
+        chipGroupPresets.setOnCheckedStateChangeListener { _, checkedIds ->
+            when {
+                checkedIds.contains(R.id.chip_preset_tspu) -> {
+                    switchFake.isChecked = true
+                    sliderTtl.value = 3f
+                    etFakeSni.setText("www.google.com")
+                    sliderSplit.value = 2f
+                    switchSplitSni.isChecked = true
+                    sliderDisorder.value = 1f
+                    switchDisorderSni.isChecked = false
+                    switchTlsRec.isChecked = false
+                    switchOob.isChecked = false
+                    switchSack.isChecked = true
+                    switchFakeUdp.isChecked = true
+                }
+                checkedIds.contains(R.id.chip_preset_yt) -> {
+                    switchFake.isChecked = true
+                    sliderTtl.value = 4f
+                    etFakeSni.setText("youtube.com")
+                    sliderSplit.value = 3f
+                    switchSplitSni.isChecked = true
+                    sliderDisorder.value = 2f
+                    switchDisorderSni.isChecked = false
+                    switchTlsRec.isChecked = true
+                    switchOob.isChecked = false
+                    switchSack.isChecked = true
+                    switchFakeUdp.isChecked = true
+                }
+                checkedIds.contains(R.id.chip_preset_discord) -> {
+                    switchFake.isChecked = false
+                    sliderSplit.value = 3f
+                    switchSplitSni.isChecked = true
+                    sliderDisorder.value = 2f
+                    switchDisorderSni.isChecked = true
+                    switchTlsRec.isChecked = true
+                    switchOob.isChecked = true
+                    switchSack.isChecked = true
+                    switchFakeUdp.isChecked = true
+                }
+                checkedIds.contains(R.id.chip_preset_cascade) -> {
+                    switchFake.isChecked = false
+                    sliderSplit.value = 6f
+                    switchSplitSni.isChecked = true
+                    sliderDisorder.value = 3f
+                    switchDisorderSni.isChecked = true
+                    switchTlsRec.isChecked = true
+                    switchOob.isChecked = false
+                    switchSack.isChecked = true
+                    switchFakeUdp.isChecked = true
+                }
+            }
+            updatePreview()
+        }
+
+        updatePreview()
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setView(dialogView)
+            .setCancelable(true)
+            .create()
+
+        btnTest.setOnClickListener {
+            val cmd = updatePreview()
+            tvTestResult.text = "⏳ Проверка доступности YouTube и Discord..."
+            btnTest.isEnabled = false
+
+            lifecycleScope.launch {
+                try {
+                    val (ytPing, discordPing) = StrategyBenchmark.testCustomArgs(cmd)
+                    val ytStr = if (ytPing != null) "YouTube: OK (${ytPing}ms)" else "YouTube: Ошибка"
+                    val dcStr = if (discordPing != null) "Discord: OK (${discordPing}ms)" else "Discord: Ошибка"
+                    tvTestResult.text = "Результат теста:\n$ytStr | $dcStr"
+                } catch (e: Exception) {
+                    tvTestResult.text = "Ошибка проверки: ${e.message}"
+                } finally {
+                    btnTest.isEnabled = true
+                }
+            }
+        }
+
+        btnApply.setOnClickListener {
+            val finalArgs = updatePreview()
+            val customStrategy = Strategy(
+                id = "custom",
+                name = "Конструктор ByeDPI",
+                description = "Пользовательская сборка правил",
+                args = finalArgs,
+                recommendedFor = "Индивидуальный профиль"
+            )
+            StrategyBenchmark(this).applyStrategy(customStrategy)
+            
+
+            val (status, _) = appStatus
+            if (status == AppStatus.Running) {
+                MaterialAlertDialogBuilder(this)
+                    .setTitle("Перезапуск службы")
+                    .setMessage("Служба ByeDPI активна. Перезапустить её для применения новой стратегии?")
+                    .setPositiveButton("Перезапустить") { _, _ ->
+                        lifecycleScope.launch {
+                            ServiceManager.stop(this@UnifiedSettingsActivity)
+                            delay(500)
+                            ServiceManager.start(this@UnifiedSettingsActivity, Mode.VPN)
+                        }
+                    }
+                    .setNegativeButton("Позже", null)
+                    .show()
+            } else {
+                Toast.makeText(this, "Стратегия применена!", Toast.LENGTH_SHORT).show()
+            }
+
+            dialog.dismiss()
+        }
+
+        dialog.show()
+    }
+
 
     private fun showCustomStrategyDialog() {
         val prefs = getSharedPreferences("io.github.dovecoteescapee.byedpi_preferences", MODE_PRIVATE)

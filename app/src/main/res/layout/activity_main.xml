@@ -203,15 +203,28 @@
                             android:letterSpacing="0.05"
                             android:textColor="?attr/colorOutline" />
 
-                        <TextView
-                            android:id="@+id/auto_tool_ping"
+                        <LinearLayout
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="-- ms"
-                            android:textSize="16sp"
-                            android:textStyle="bold"
-                            android:textColor="?attr/colorPrimary"
-                            android:layout_marginTop="2dp" />
+                            android:layout_marginTop="2dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/auto_tool_ping"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="-- ms"
+                                android:textColor="?attr/colorPrimary"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+
+                            <io.github.dovecoteescapee.byedpi.views.SignalBarsView
+                                android:id="@+id/m3_signal_bars"
+                                android:layout_width="18dp"
+                                android:layout_height="14dp"
+                                android:layout_marginStart="6dp" />
+                        </LinearLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -493,6 +506,13 @@
                                 android:layout_height="28dp"
                                 android:layout_marginStart="12dp"
                                 android:indeterminate="true"
+                                android:visibility="gone" />
+
+                            <io.github.dovecoteescapee.byedpi.views.WifiConnectingView
+                                android:id="@+id/m3_wifi_warp"
+                                android:layout_width="28dp"
+                                android:layout_height="28dp"
+                                android:layout_marginStart="12dp"
                                 android:visibility="gone" />
                         </LinearLayout>
 

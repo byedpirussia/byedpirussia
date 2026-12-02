@@ -32,6 +32,8 @@ import io.github.dovecoteescapee.byedpi.warp.WarpDnsPreset
 import io.github.dovecoteescapee.byedpi.fragments.MainSettingsFragment
 import io.github.dovecoteescapee.byedpi.services.ServiceManager
 import io.github.dovecoteescapee.byedpi.services.appStatus
+import io.github.dovecoteescapee.byedpi.strategy.Strategy
+import io.github.dovecoteescapee.byedpi.strategy.StrategyBenchmark
 import io.github.dovecoteescapee.byedpi.strategy.StrategyCatalog
 import io.github.dovecoteescapee.byedpi.tgproxy.TgWsProxyService
 import io.github.dovecoteescapee.byedpi.utility.*
@@ -58,6 +60,21 @@ import java.io.IOException
 class MainActivity : BaseActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var disguiseUiController: DisguiseUiController
+    private var pendingImportConfSetter: ((String) -> Unit)? = null
+    private val pickConfigFileLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val content = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
+                if (content.isNotBlank()) {
+                    pendingImportConfSetter?.invoke(content)
+                }
+            } catch (e: Exception) {
+                Toast.makeText(this, "Ошибка чтения файла: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     companion object {
         private val TAG: String = MainActivity::class.java.simpleName
@@ -845,6 +862,15 @@ class MainActivity : BaseActivity() {
             binding.toolbar.title = getString(R.string.app_name)
             binding.toolbar.subtitle = getString(R.string.app_subtitle_clean)
             binding.toolbar.menu.findItem(R.id.action_lock_camouflage)?.isVisible = true
+            binding.floatingBottomNav.visibility = View.VISIBLE
+            updateWinterOverlay()
+        }
+        val isDisguised = binding.camouflageOverlay.visibility == View.VISIBLE
+        binding.floatingBottomNav.visibility = if (isDisguised) View.GONE else View.VISIBLE
+        if (isDisguised) {
+            binding.winterOverlay.visibility = View.GONE
+        } else {
+            updateWinterOverlay()
         }
     }
 
@@ -1081,6 +1107,393 @@ class MainActivity : BaseActivity() {
             .show()
     }
 
+    private fun showWarpConfigsDialog() {
+        val root = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dpToPx(20f), dpToPx(12f), dpToPx(20f), dpToPx(8f))
+        }
+
+        val scrollView = android.widget.ScrollView(this).apply {
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                dpToPx(240f)
+            )
+        }
+        val listContainer = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+        }
+        scrollView.addView(listContainer)
+        root.addView(scrollView)
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle("Конфиги WARP")
+            .setView(root)
+            .setPositiveButton("Сгенерировать") { _, _ -> showWarpGenOptionsDialog() }
+            .setNeutralButton("Импорт") { _, _ -> showWarpImportDialog() }
+            .setNegativeButton("Закрыть", null)
+            .create()
+
+        fun refreshList() {
+            listContainer.removeAllViews()
+            val history = WarpConfigManager.getWarpHistory(this)
+            if (history.isEmpty()) {
+                val emptyTv = android.widget.TextView(this).apply {
+                    text = "Сохранённых конфигов пока нет. Нажмите «Сгенерировать» или «Импорт»."
+                    setPadding(dpToPx(8f), dpToPx(16f), dpToPx(8f), dpToPx(16f))
+                }
+                listContainer.addView(emptyTv)
+                return
+            }
+            history.forEachIndexed { index, entry ->
+                val row = android.widget.LinearLayout(this).apply {
+                    orientation = android.widget.LinearLayout.HORIZONTAL
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                    setPadding(dpToPx(8f), dpToPx(8f), dpToPx(4f), dpToPx(8f))
+                }
+                val infoCol = android.widget.LinearLayout(this).apply {
+                    orientation = android.widget.LinearLayout.VERTICAL
+                    layoutParams = android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                }
+                val titleTv = android.widget.TextView(this).apply {
+                    text = "${index + 1}. ${entry.source}"
+                    textSize = 15f
+                    setTypeface(null, android.graphics.Typeface.BOLD)
+                }
+                val subTv = android.widget.TextView(this).apply {
+                    text = WarpConfigManager.extractEndpoint(entry.config)
+                    textSize = 12f
+                    alpha = 0.75f
+                }
+                infoCol.addView(titleTv)
+                infoCol.addView(subTv)
+                infoCol.setOnClickListener {
+                    WarpConfigManager.saveConfig(this, entry.config)
+                    WarpConfigManager.setMasqueMode(this, false)
+                    Toast.makeText(this, "Конфиг WARP выбран", Toast.LENGTH_SHORT).show()
+                    updateM3State()
+                    dialog.dismiss()
+                }
+
+                val deleteBtn = android.widget.ImageButton(this).apply {
+                    setImageResource(android.R.drawable.ic_menu_delete)
+                    background = null
+                    contentDescription = "Удалить"
+                    setOnClickListener {
+                        WarpConfigManager.deleteWarpFromHistory(this@MainActivity, index)
+                        refreshList()
+                    }
+                }
+                row.addView(infoCol)
+                row.addView(deleteBtn)
+                listContainer.addView(row)
+            }
+        }
+
+        refreshList()
+        dialog.show()
+    }
+
+    private fun showWarpImportDialog() {
+        val root = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dpToPx(20f), dpToPx(12f), dpToPx(20f), dpToPx(8f))
+        }
+        val etConf = com.google.android.material.textfield.TextInputEditText(this).apply {
+            hint = "[Interface] ... [Peer] ..."
+            minLines = 5
+            maxLines = 8
+            setText(WarpConfigManager.currentConfig.value)
+        }
+        val btnRow = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            setPadding(0, dpToPx(8f), 0, 0)
+        }
+        val btnPaste = com.google.android.material.button.MaterialButton(this).apply {
+            text = "Буфер обмена"
+            layoutParams = android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            setOnClickListener {
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                val text = clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString() ?: ""
+                if (text.isNotBlank()) {
+                    etConf.setText(text)
+                    Toast.makeText(this@MainActivity, "Вставлено из буфера обмена ✓", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this@MainActivity, "Буфер обмена пуст", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        val btnFile = com.google.android.material.button.MaterialButton(this).apply {
+            text = "Из файла"
+            layoutParams = android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dpToPx(8f)
+            }
+            setOnClickListener {
+                try {
+                    pickConfigFileLauncher.launch("*/*")
+                } catch (e: Exception) {
+                    Toast.makeText(this@MainActivity, "Ошибка выбора файла: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        btnRow.addView(btnPaste)
+        btnRow.addView(btnFile)
+        root.addView(etConf)
+        root.addView(btnRow)
+
+        pendingImportConfSetter = { content ->
+            etConf.setText(content)
+            Toast.makeText(this, "Конфиг загружен из файла ✓", Toast.LENGTH_SHORT).show()
+        }
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle("Импорт конфига WARP")
+            .setView(root)
+            .setPositiveButton("Сохранить", null)
+            .setNegativeButton("Отмена") { d, _ ->
+                pendingImportConfSetter = null
+                d.dismiss()
+            }
+            .setOnDismissListener { pendingImportConfSetter = null }
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val text = etConf.text?.toString()?.trim() ?: ""
+                if (!text.contains("[Interface]", ignoreCase = true) || !text.contains("[Peer]", ignoreCase = true)) {
+                    Toast.makeText(this, "Неверный формат конфига (нужны [Interface] и [Peer])", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                WarpConfigManager.saveConfig(this, text)
+                WarpConfigManager.addWarpToHistory(this, text, "Импорт")
+                Toast.makeText(this, "Конфиг WARP импортирован ✓", Toast.LENGTH_SHORT).show()
+                pendingImportConfSetter = null
+                dialog.dismiss()
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showStrategyConstructorDialog() {
+        val dialogView = layoutInflater.inflate(R.layout.dialog_strategy_builder, null)
+        val tvPreview = dialogView.findViewById<android.widget.TextView>(R.id.tv_preview_cmd)
+        val tvTtl = dialogView.findViewById<android.widget.TextView>(R.id.tv_ttl_val)
+        val tvSplit = dialogView.findViewById<android.widget.TextView>(R.id.tv_split_val)
+        val tvDisorder = dialogView.findViewById<android.widget.TextView>(R.id.tv_disorder_val)
+        val tvTestResult = dialogView.findViewById<android.widget.TextView>(R.id.tv_test_result)
+
+        val chipGroupPresets = dialogView.findViewById<com.google.android.material.chip.ChipGroup>(R.id.chip_group_presets)
+        val switchFake = dialogView.findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.switch_fake)
+        val sliderTtl = dialogView.findViewById<com.google.android.material.slider.Slider>(R.id.slider_ttl)
+        val etFakeSni = dialogView.findViewById<com.google.android.material.textfield.TextInputEditText>(R.id.et_fake_sni)
+
+        val sliderSplit = dialogView.findViewById<com.google.android.material.slider.Slider>(R.id.slider_split)
+        val switchSplitSni = dialogView.findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.switch_split_sni)
+
+        val sliderDisorder = dialogView.findViewById<com.google.android.material.slider.Slider>(R.id.slider_disorder)
+        val switchDisorderSni = dialogView.findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.switch_disorder_sni)
+
+        val switchTlsRec = dialogView.findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.switch_tlsrec)
+        val switchOob = dialogView.findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.switch_oob)
+        val switchSack = dialogView.findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.switch_sack)
+        val switchFakeUdp = dialogView.findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.switch_fake_udp)
+
+        val btnTest = dialogView.findViewById<com.google.android.material.button.MaterialButton>(R.id.btn_test_strategy)
+        val btnApply = dialogView.findViewById<com.google.android.material.button.MaterialButton>(R.id.btn_apply_strategy)
+
+        fun updatePreview(): String {
+            val parts = mutableListOf<String>()
+
+            if (switchFake.isChecked) {
+                parts.add("-f-1")
+                val ttl = sliderTtl.value.toInt()
+                parts.add("-t$ttl")
+                val sni = etFakeSni.text?.toString()?.trim().orEmpty()
+                if (sni.isNotEmpty()) {
+                    parts.add("-n $sni")
+                }
+            }
+
+            val splitVal = sliderSplit.value.toInt()
+            val splitSuffix = if (switchSplitSni.isChecked) "+s" else ""
+            parts.add("-s$splitVal$splitSuffix")
+
+            val disorderVal = sliderDisorder.value.toInt()
+            if (disorderVal > 0) {
+                val disSuffix = if (switchDisorderSni.isChecked) "+s" else ""
+                parts.add("-d$disorderVal$disSuffix")
+            }
+
+            if (switchTlsRec.isChecked) {
+                parts.add("-r1+s")
+            }
+            if (switchOob.isChecked) {
+                parts.add("-o1")
+            }
+            if (switchSack.isChecked) {
+                parts.add("-S")
+            }
+            if (switchFakeUdp.isChecked) {
+                parts.add("-a1")
+            }
+
+            val result = parts.joinToString(" ")
+            tvPreview.text = result
+            return result
+        }
+
+        sliderTtl.addOnChangeListener { _, value, _ ->
+            tvTtl.text = value.toInt().toString()
+            updatePreview()
+        }
+        sliderSplit.addOnChangeListener { _, value, _ ->
+            val suffix = if (switchSplitSni.isChecked) "+s" else ""
+            tvSplit.text = "${value.toInt()}$suffix"
+            updatePreview()
+        }
+        switchSplitSni.setOnCheckedChangeListener { _, isChecked ->
+            val suffix = if (isChecked) "+s" else ""
+            tvSplit.text = "${sliderSplit.value.toInt()}$suffix"
+            updatePreview()
+        }
+        sliderDisorder.addOnChangeListener { _, value, _ ->
+            val suffix = if (switchDisorderSni.isChecked) "+s" else ""
+            tvDisorder.text = if (value.toInt() == 0) "Выкл" else "${value.toInt()}$suffix"
+            updatePreview()
+        }
+        switchDisorderSni.setOnCheckedChangeListener { _, isChecked ->
+            val suffix = if (isChecked) "+s" else ""
+            val v = sliderDisorder.value.toInt()
+            tvDisorder.text = if (v == 0) "Выкл" else "$v$suffix"
+            updatePreview()
+        }
+
+        switchFake.setOnCheckedChangeListener { _, _ -> updatePreview() }
+        switchTlsRec.setOnCheckedChangeListener { _, _ -> updatePreview() }
+        switchOob.setOnCheckedChangeListener { _, _ -> updatePreview() }
+        switchSack.setOnCheckedChangeListener { _, _ -> updatePreview() }
+        switchFakeUdp.setOnCheckedChangeListener { _, _ -> updatePreview() }
+        etFakeSni.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { updatePreview() }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+
+        chipGroupPresets.setOnCheckedStateChangeListener { _, checkedIds ->
+            when {
+                checkedIds.contains(R.id.chip_preset_tspu) -> {
+                    switchFake.isChecked = true
+                    sliderTtl.value = 3f
+                    etFakeSni.setText("www.google.com")
+                    sliderSplit.value = 2f
+                    switchSplitSni.isChecked = true
+                    sliderDisorder.value = 1f
+                    switchDisorderSni.isChecked = false
+                    switchTlsRec.isChecked = false
+                    switchOob.isChecked = false
+                    switchSack.isChecked = true
+                    switchFakeUdp.isChecked = true
+                }
+                checkedIds.contains(R.id.chip_preset_yt) -> {
+                    switchFake.isChecked = true
+                    sliderTtl.value = 4f
+                    etFakeSni.setText("youtube.com")
+                    sliderSplit.value = 3f
+                    switchSplitSni.isChecked = true
+                    sliderDisorder.value = 2f
+                    switchDisorderSni.isChecked = false
+                    switchTlsRec.isChecked = true
+                    switchOob.isChecked = false
+                    switchSack.isChecked = true
+                    switchFakeUdp.isChecked = true
+                }
+                checkedIds.contains(R.id.chip_preset_discord) -> {
+                    switchFake.isChecked = false
+                    sliderSplit.value = 3f
+                    switchSplitSni.isChecked = true
+                    sliderDisorder.value = 2f
+                    switchDisorderSni.isChecked = true
+                    switchTlsRec.isChecked = true
+                    switchOob.isChecked = true
+                    switchSack.isChecked = true
+                    switchFakeUdp.isChecked = true
+                }
+                checkedIds.contains(R.id.chip_preset_cascade) -> {
+                    switchFake.isChecked = false
+                    sliderSplit.value = 6f
+                    switchSplitSni.isChecked = true
+                    sliderDisorder.value = 3f
+                    switchDisorderSni.isChecked = true
+                    switchTlsRec.isChecked = true
+                    switchOob.isChecked = false
+                    switchSack.isChecked = true
+                    switchFakeUdp.isChecked = true
+                }
+            }
+            updatePreview()
+        }
+
+        updatePreview()
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setView(dialogView)
+            .setCancelable(true)
+            .create()
+
+        btnTest.setOnClickListener {
+            val cmd = updatePreview()
+            tvTestResult.text = "⏳ Проверка доступности YouTube и Discord..."
+            btnTest.isEnabled = false
+
+            lifecycleScope.launch {
+                try {
+                    val (ytPing, discordPing) = StrategyBenchmark.testCustomArgs(cmd)
+                    val ytStr = if (ytPing != null) "YouTube: OK (${ytPing}ms)" else "YouTube: Ошибка"
+                    val dcStr = if (discordPing != null) "Discord: OK (${discordPing}ms)" else "Discord: Ошибка"
+                    tvTestResult.text = "Результат теста:\n$ytStr | $dcStr"
+                } catch (e: Exception) {
+                    tvTestResult.text = "Ошибка проверки: ${e.message}"
+                } finally {
+                    btnTest.isEnabled = true
+                }
+            }
+        }
+
+        btnApply.setOnClickListener {
+            val finalArgs = updatePreview()
+            val customStrategy = Strategy(
+                id = "custom",
+                name = "Конструктор ByeDPI",
+                description = "Пользовательская сборка правил",
+                args = finalArgs,
+                recommendedFor = "Индивидуальный профиль"
+            )
+            StrategyBenchmark(this).applyStrategy(customStrategy)
+            updateM3State()
+
+            val (status, _) = appStatus
+            if (status == AppStatus.Running) {
+                MaterialAlertDialogBuilder(this)
+                    .setTitle("Перезапуск службы")
+                    .setMessage("Служба ByeDPI активна. Перезапустить её для применения новой стратегии?")
+                    .setPositiveButton("Перезапустить") { _, _ ->
+                        lifecycleScope.launch {
+                            ServiceManager.stop(this@MainActivity)
+                            delay(500)
+                            ServiceManager.start(this@MainActivity, Mode.VPN)
+                        }
+                    }
+                    .setNegativeButton("Позже", null)
+                    .show()
+            } else {
+                Toast.makeText(this, "Стратегия применена!", Toast.LENGTH_SHORT).show()
+            }
+
+            dialog.dismiss()
+        }
+
+        dialog.show()
+    }
+
     private fun showWarpGenOptionsDialog() {
         val items = arrayOf(
             "🛡️ Сгенерировать AmneziaWG 3.1 (Усиленный)",
@@ -1135,12 +1548,20 @@ class MainActivity : BaseActivity() {
             setSwitchLoading(binding.m3SwitchByedpi, binding.m3ProgressByedpi, true)
             toggleByeDpi()
         }
+        binding.m3CardByedpi.setOnLongClickListener {
+            showStrategyConstructorDialog()
+            true
+        }
 
         binding.m3SwitchWarp.setOnClickListener {
             setSwitchLoading(binding.m3SwitchWarp, binding.m3ProgressWarp, true)
             toggleWarp()
         }
         binding.m3ProgressWarp.setOnClickListener {
+            WarpVpnService.stop(this)
+            Toast.makeText(this, "Подключение WARP отменено", Toast.LENGTH_SHORT).show()
+        }
+        binding.m3WifiWarp.setOnClickListener {
             WarpVpnService.stop(this)
             Toast.makeText(this, "Подключение WARP отменено", Toast.LENGTH_SHORT).show()
         }
@@ -1197,7 +1618,7 @@ class MainActivity : BaseActivity() {
             }
         }
         binding.m3BtnWarpGen.setOnClickListener {
-            showWarpGenOptionsDialog()
+            showWarpConfigsDialog()
         }
         binding.m3SwitchWarpAutoreconnect.isChecked = isWarpAutoReconnectEnabled()
         binding.m3SwitchWarpAutoreconnect.setOnCheckedChangeListener { _, isChecked ->
@@ -1372,6 +1793,46 @@ class MainActivity : BaseActivity() {
         TvNavigationHelper.setupButtonFocus(binding.m3BtnVlessServers)
         TvNavigationHelper.setupButtonFocus(binding.m3BtnTgOpen)
         TvNavigationHelper.setupButtonFocus(binding.m3BtnTgChannel)
+
+        lifecycleScope.launch {
+            while (true) {
+                delay(1000L)
+                updateRealtimeTrafficSpeed()
+            }
+        }
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            while (true) {
+                val isAnyRunning = appStatus.first == AppStatus.Running ||
+                    WarpVpnService.isRunning.value ||
+                    VlessVpnService.isRunning.value ||
+                    TgWsProxyService.isRunning.value
+                if (isAnyRunning) {
+                    val ping = try {
+                        val start = System.currentTimeMillis()
+                        java.net.Socket().use { s ->
+                            s.connect(java.net.InetSocketAddress("1.1.1.1", 443), 2500)
+                        }
+                        (System.currentTimeMillis() - start).coerceAtLeast(1L)
+                    } catch (_: Exception) {
+                        -1L
+                    }
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) {
+                            binding.m3SignalBars.setPing(ping)
+                            binding.autoToolPing.text = if (ping > 0L) "$ping ms" else "-- ms"
+                        }
+                    }
+                } else {
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) {
+                            binding.m3SignalBars.setPing(-1L)
+                            binding.autoToolPing.text = "-- ms"
+                        }
+                    }
+                }
+                delay(4000L)
+            }
+        }
 
         updateM3State()
 
@@ -1642,6 +2103,7 @@ class MainActivity : BaseActivity() {
             binding.m3SwitchWarp.visibility = View.GONE
         } else {
             binding.m3ProgressWarp.visibility = View.GONE
+        binding.m3WifiWarp.visibility = View.GONE
             binding.m3SwitchWarp.visibility = View.VISIBLE
         }
         binding.m3ProgressVless.visibility = View.GONE
@@ -1653,6 +2115,26 @@ class MainActivity : BaseActivity() {
     }
 
     private fun setSwitchLoading(switchView: View, progressView: View, loading: Boolean) {
+        if (progressView === binding.m3ProgressWarp) {
+            if (loading) {
+                val useWifi = kotlin.random.Random.nextBoolean()
+                switchView.visibility = View.GONE
+                binding.m3ProgressWarp.visibility = if (useWifi) View.GONE else View.VISIBLE
+                binding.m3WifiWarp.visibility = if (useWifi) View.VISIBLE else View.GONE
+                val activeView = if (useWifi) binding.m3WifiWarp else binding.m3ProgressWarp
+                activeView.postDelayed({
+                    if (activeView.visibility == View.VISIBLE) {
+                        activeView.visibility = View.GONE
+                        switchView.visibility = View.VISIBLE
+                    }
+                }, 12000)
+            } else {
+                binding.m3ProgressWarp.visibility = View.GONE
+                binding.m3WifiWarp.visibility = View.GONE
+                switchView.visibility = View.VISIBLE
+            }
+            return
+        }
         if (loading) {
             switchView.visibility = View.GONE
             progressView.visibility = View.VISIBLE

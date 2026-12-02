@@ -184,6 +184,21 @@ PersistentKeepalive = 25"""
         return list
     }
 
+    fun deleteWarpFromHistory(context: Context, index: Int) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val arr = try {
+            org.json.JSONArray(prefs.getString("pref_warp_history", "[]") ?: "[]")
+        } catch (_: Exception) {
+            return
+        }
+        if (index < 0 || index >= arr.length()) return
+        val newArr = org.json.JSONArray()
+        for (i in 0 until arr.length()) {
+            if (i != index) newArr.put(arr.get(i))
+        }
+        prefs.edit().putString("pref_warp_history", newArr.toString()).apply()
+    }
+
     fun setMasqueMode(context: Context, enabled: Boolean) {
         _isMasqueMode.value = enabled
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

@@ -1,147 +1,153 @@
 <?xml version="1.0" encoding="utf-8"?>
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/card_server"
-    style="@style/Widget.Material3.CardView.Elevated"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginHorizontal="16dp"
-    android:layout_marginVertical="6dp"
-    android:clickable="true"
-    android:focusable="true"
-    app:cardCornerRadius="22dp"
-    app:cardElevation="1dp"
+    android:layout_marginVertical="5dp"
+    app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+    app:cardCornerRadius="24dp"
+    app:cardElevation="0dp"
     app:strokeColor="?attr/colorOutlineVariant"
     app:strokeWidth="1dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:paddingHorizontal="16dp"
-        android:paddingVertical="14dp">
+        android:orientation="horizontal"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="12dp">
 
-        <!-- Иконка протокола / статуса в круглом фоне -->
-        <FrameLayout
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="@drawable/bg_pill_status"
-            android:gravity="center">
+        <!-- Selection Radio -->
+        <com.google.android.material.radiobutton.MaterialRadioButton
+            android:id="@+id/rb_selected"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="4dp"
+            android:clickable="false"
+            android:focusable="false" />
 
-            <TextView
-                android:id="@+id/tv_proto_badge"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                android:textColor="?attr/colorPrimary"
-                tools:text="VL" />
-        </FrameLayout>
-
+        <!-- Server Info -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginStart="12dp"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:paddingEnd="8dp">
 
-            <TextView
-                android:id="@+id/tv_server_name"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textSize="15sp"
-                android:textStyle="bold"
-                android:textColor="?attr/colorOnSurface"
-                android:maxLines="1"
-                android:ellipsize="end"
-                tools:text="Amsterdam Reality 1" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tv_proto_badge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/bg_nav_pill_active"
+                    android:paddingHorizontal="8dp"
+                    android:paddingVertical="2dp"
+                    android:text="VLESS"
+                    android:textColor="?attr/colorOnPrimaryContainer"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tv_server_name"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Server Name"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/tv_server_details"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textSize="12sp"
-                android:textColor="?attr/colorOutline"
-                android:layout_marginTop="2dp"
-                android:maxLines="1"
+                android:layout_marginTop="3dp"
                 android:ellipsize="end"
-                tools:text="185.220.101.5:443 | reality | tcp" />
+                android:maxLines="1"
+                android:text="example.com:443 • reality"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="12sp" />
 
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
+                android:layout_marginTop="6dp"
                 android:gravity="center_vertical"
-                android:layout_marginTop="6dp">
+                android:orientation="horizontal">
 
                 <TextView
                     android:id="@+id/tv_ping"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textSize="11sp"
-                    android:textStyle="bold"
-                    android:paddingHorizontal="10dp"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_nav_pill_active"
+                    android:paddingHorizontal="8dp"
                     android:paddingVertical="2dp"
-                    android:background="@drawable/bg_pill_status"
-                    android:textColor="?attr/colorPrimary"
-                    android:visibility="gone"
-                    tools:text="⚡ 142 ms"
-                    tools:visibility="visible" />
+                    android:text="-- ms"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/tv_strategy_badge"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textSize="11sp"
+                    android:background="@drawable/bg_nav_pill_active"
                     android:paddingHorizontal="8dp"
                     android:paddingVertical="2dp"
-                    android:layout_marginStart="6dp"
-                    android:background="@drawable/bg_pill_status"
-                    android:textColor="?attr/colorOutline"
-                    android:visibility="gone"
-                    tools:text="🛡️ Fake Split"
-                    tools:visibility="visible" />
+                    android:textColor="?attr/colorOnPrimaryContainer"
+                    android:textSize="11sp"
+                    android:visibility="gone" />
             </LinearLayout>
         </LinearLayout>
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_ping_single"
-            style="@style/Widget.Material3.Button.IconButton"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
-            android:contentDescription="@string/vless_btn_ping"
-            app:icon="@drawable/ic_bolt_24"
-            app:iconTint="?attr/colorPrimary" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_edit_server"
-            style="@style/Widget.Material3.Button.IconButton"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
-            android:contentDescription="@string/common_edit"
-            app:icon="@drawable/ic_edit_24"
-            app:iconTint="?attr/colorOutline" />
-
-        <com.google.android.material.radiobutton.MaterialRadioButton
-            android:id="@+id/rb_selected"
+        <!-- Action Buttons -->
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="2dp"
-            android:clickable="false"
-            android:focusable="false" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_delete"
-            style="@style/Widget.Material3.Button.IconButton"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
-            android:contentDescription="@string/common_delete"
-            app:icon="@drawable/ic_close"
-            app:iconTint="?attr/colorOutline" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_ping_single"
+                style="@style/Widget.Material3.Button.IconButton"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:contentDescription="Пинг"
+                app:icon="@android:drawable/ic_popup_sync"
+                app:iconSize="18dp"
+                app:iconTint="?attr/colorPrimary" />
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_edit_server"
+                style="@style/Widget.Material3.Button.IconButton"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:contentDescription="Редактировать"
+                app:icon="@drawable/ic_edit_24"
+                app:iconSize="18dp"
+                app:iconTint="?attr/colorOnSurfaceVariant" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_delete"
+                style="@style/Widget.Material3.Button.IconButton"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:contentDescription="Удалить"
+                app:icon="@android:drawable/ic_menu_delete"
+                app:iconSize="18dp"
+                app:iconTint="?attr/colorError" />
+        </LinearLayout>
     </LinearLayout>
-
 </com.google.android.material.card.MaterialCardView>
