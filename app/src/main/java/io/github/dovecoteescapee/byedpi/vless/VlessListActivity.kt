@@ -151,7 +151,19 @@ class VlessListActivity : BaseActivity() {
             }
         }
 
-        if (filtered.isEmpty()) {
+        val sortedFiltered = filtered.sortedWith(compareBy<VlessConfig> {
+            val p = VlessManager.getPing(this, it.id)
+            when {
+                p != null && p > 0L -> 0
+                p == null -> 1
+                else -> 2
+            }
+        }.thenBy {
+            val p = VlessManager.getPing(this, it.id)
+            if (p != null && p > 0L) p else Long.MAX_VALUE
+        })
+
+        if (sortedFiltered.isEmpty()) {
             binding.tvEmpty.visibility = View.VISIBLE
             binding.rvServers.visibility = View.GONE
         } else {
@@ -161,7 +173,7 @@ class VlessListActivity : BaseActivity() {
 
         if (adapter == null) {
             adapter = VlessServerAdapter(
-                items = filtered,
+                items = sortedFiltered,
                 selectedId = selected?.id,
                 onSelect = { config ->
                     VlessManager.setSelectedConfigId(this, config.id)

@@ -10,9 +10,9 @@ android {
         applicationId = "com.byedpifork.russia"
         minSdk = 26
         targetSdk = 35
-        versionCode = 45
+        versionCode = 46
         val randomBuild4 = (1000..9999).random()
-        versionName = "1.7.1beta1"
+        versionName = "1.7.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

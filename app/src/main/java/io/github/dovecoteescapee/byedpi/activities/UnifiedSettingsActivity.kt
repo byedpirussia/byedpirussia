@@ -110,6 +110,124 @@ class UnifiedSettingsActivity : BaseActivity() {
             startActivity(Intent(this, AppearanceActivity::class.java))
         }
 
+        binding.btnOtherTgProxy.setOnClickListener {
+            val prefs = getSharedPreferences("tg_proxy_prefs", MODE_PRIVATE)
+            val pad = (20 * resources.displayMetrics.density).toInt()
+            val root = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                setPadding(pad, pad / 2, pad, pad / 2)
+            }
+            val etFakeTls = com.google.android.material.textfield.TextInputEditText(this).apply {
+                hint = "FakeTLS SNI домен (напр. google.com)"
+                setText(prefs.getString("fake_tls_domain", "google.com"))
+            }
+            val etPoolSize = com.google.android.material.textfield.TextInputEditText(this).apply {
+                hint = "Размер пула соединений (по умолчанию 4)"
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER
+                setText(prefs.getInt("pool_size", 4).toString())
+            }
+            val etBufferKb = com.google.android.material.textfield.TextInputEditText(this).apply {
+                hint = "Размер буфера в КБ (по умолчанию 64)"
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER
+                setText(prefs.getInt("buffer_kb", 64).toString())
+            }
+            val etCfDomain = com.google.android.material.textfield.TextInputEditText(this).apply {
+                hint = "Свой домен Cloudflare Worker (опционально)"
+                setText(prefs.getString("cf_user_domain", ""))
+            }
+            val cbCfEnabled = com.google.android.material.checkbox.MaterialCheckBox(this).apply {
+                text = "Включить Cloudflare Proxy"
+                isChecked = prefs.getBoolean("cf_enabled", false)
+            }
+            val cbDisableSecure = com.google.android.material.checkbox.MaterialCheckBox(this).apply {
+                text = "Отключить Secure-проверку"
+                isChecked = prefs.getBoolean("disable_secure", false)
+            }
+            val cbForceTestDc = com.google.android.material.checkbox.MaterialCheckBox(this).apply {
+                text = "Принудительно Test DC"
+                isChecked = prefs.getBoolean("force_test_dc", false)
+            }
+            listOf(etFakeTls, etPoolSize, etBufferKb, etCfDomain, cbCfEnabled, cbDisableSecure, cbForceTestDc).forEach {
+                root.addView(it)
+            }
+            MaterialAlertDialogBuilder(this)
+                .setTitle("✈️ Настройки ядра TG-прокси")
+                .setView(root)
+                .setPositiveButton("Сохранить") { _, _ ->
+                    val domain = etFakeTls.text?.toString()?.trim().orEmpty().ifEmpty { "google.com" }
+                    val pool = etPoolSize.text?.toString()?.toIntOrNull()?.coerceIn(1, 32) ?: 4
+                    val buf = etBufferKb.text?.toString()?.toIntOrNull()?.coerceIn(8, 1024) ?: 64
+                    val cfDom = etCfDomain.text?.toString()?.trim().orEmpty()
+                    prefs.edit()
+                        .putString("fake_tls_domain", domain)
+                        .putInt("pool_size", pool)
+                        .putInt("buffer_kb", buf)
+                        .putString("cf_user_domain", cfDom)
+                        .putBoolean("cf_enabled", cbCfEnabled.isChecked)
+                        .putBoolean("disable_secure", cbDisableSecure.isChecked)
+                        .putBoolean("force_test_dc", cbForceTestDc.isChecked)
+                        .apply()
+                    try {
+                        io.github.dovecoteescapee.byedpi.tgproxy.NativeTgWsProxy.setPoolSize(pool)
+                        io.github.dovecoteescapee.byedpi.tgproxy.NativeTgWsProxy.setBufferSizeKb(buf)
+                        io.github.dovecoteescapee.byedpi.tgproxy.NativeTgWsProxy.setCfProxyConfig(cbCfEnabled.isChecked, true, cfDom)
+                        io.github.dovecoteescapee.byedpi.tgproxy.NativeTgWsProxy.setDisableSecure(cbDisableSecure.isChecked)
+                        io.github.dovecoteescapee.byedpi.tgproxy.NativeTgWsProxy.setForceTestDc(cbForceTestDc.isChecked)
+                    } catch (_: Throwable) {}
+                    Toast.makeText(this, "Настройки TG-прокси сохранены ✓", Toast.LENGTH_SHORT).show()
+                }
+                .setNegativeButton("Отмена", null)
+                .show()
+        }
+        binding.btnOtherGuide.setOnClickListener {
+            val rawMd = try {
+                assets.open("guide.md").bufferedReader().use { it.readText() }
+            } catch (_: Exception) {
+                "Инструкция временно недоступна."
+            }
+            val html = rawMd.lines().joinToString("<br>") { line ->
+                var l = line
+                    .replace("&", "&amp;")
+                    .replace("<", "&lt;")
+                    .replace(">", "&gt;")
+                l = Regex("\\*\\*(.+?)\\*\\*").replace(l, "<b>$1</b>")
+                l = Regex("\\*(.+?)\\*").replace(l, "<i>$1</i>")
+                l = Regex("`(.+?)`").replace(l, "<tt>$1</tt>")
+                l = Regex("\\[(.+?)\\]\\((.+?)\\)").replace(l) { m ->
+                    val label = m.groupValues[1]
+                    val target = m.groupValues[2]
+                    if (target.startsWith("http")) "<a href=\"$target\">$label</a>" else "<b>$label</b>"
+                }
+                when {
+                    l.startsWith("### ") -> "<br><b>${l.removePrefix("### ")}</b>"
+                    l.startsWith("## ") -> "<br><big><b>${l.removePrefix("## ")}</b></big>"
+                    l.startsWith("# ") -> "<big><b>${l.removePrefix("# ")}</b></big>"
+                    l.startsWith("--- ") || l == "---" -> ""
+                    l.startsWith("- ") -> "• ${l.removePrefix("- ")}"
+                    else -> l
+                }
+            }
+            val pad = (18 * resources.displayMetrics.density).toInt()
+            val sv = android.widget.ScrollView(this).apply {
+                setPadding(pad, pad / 2, pad, pad / 2)
+            }
+            val tv = android.widget.TextView(this).apply {
+                text = androidx.core.text.HtmlCompat.fromHtml(
+                    html,
+                    androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY
+                )
+                textSize = 14f
+                setLineSpacing(0f, 1.25f)
+                movementMethod = android.text.method.LinkMovementMethod.getInstance()
+                android.text.util.Linkify.addLinks(this, android.text.util.Linkify.WEB_URLS)
+            }
+            sv.addView(tv)
+            MaterialAlertDialogBuilder(this)
+                .setTitle("📖 Инструкция (1.7.1 beta1)")
+                .setView(sv)
+                .setPositiveButton("Понятно", null)
+                .show()
+        }
         binding.btnOtherCamouflage.setOnClickListener {
             val modes = io.github.dovecoteescapee.byedpi.security.CamouflageManager.DisguiseMode.entries.toTypedArray()
             val labels = modes.map { io.github.dovecoteescapee.byedpi.security.CamouflageManager.getDisguiseTitle(this, it) }.toTypedArray()

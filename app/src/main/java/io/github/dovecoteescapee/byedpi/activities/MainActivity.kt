@@ -1107,6 +1107,225 @@ class MainActivity : BaseActivity() {
             .show()
     }
 
+    private fun showTgProxySettingsDialog() {
+        val prefs = getSharedPreferences("tg_proxy_prefs", MODE_PRIVATE)
+        val root = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dpToPx(20f), dpToPx(12f), dpToPx(20f), dpToPx(8f))
+        }
+        val etFakeTls = com.google.android.material.textfield.TextInputEditText(this).apply {
+            hint = "FakeTLS SNI домен (напр. google.com)"
+            setText(prefs.getString("fake_tls_domain", "google.com"))
+        }
+        val etPoolSize = com.google.android.material.textfield.TextInputEditText(this).apply {
+            hint = "Размер пула соединений (по умолчанию 4)"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setText(prefs.getInt("pool_size", 4).toString())
+        }
+        val etBufferKb = com.google.android.material.textfield.TextInputEditText(this).apply {
+            hint = "Размер буфера в КБ (по умолчанию 64)"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setText(prefs.getInt("buffer_kb", 64).toString())
+        }
+        val etCfDomain = com.google.android.material.textfield.TextInputEditText(this).apply {
+            hint = "Свой домен Cloudflare Worker (опционально)"
+            setText(prefs.getString("cf_user_domain", ""))
+        }
+        val cbCfEnabled = com.google.android.material.checkbox.MaterialCheckBox(this).apply {
+            text = "Включить Cloudflare Proxy"
+            isChecked = prefs.getBoolean("cf_enabled", false)
+        }
+        val cbDisableSecure = com.google.android.material.checkbox.MaterialCheckBox(this).apply {
+            text = "Отключить Secure-проверку"
+            isChecked = prefs.getBoolean("disable_secure", false)
+        }
+        val cbForceTestDc = com.google.android.material.checkbox.MaterialCheckBox(this).apply {
+            text = "Принудительно Test DC"
+            isChecked = prefs.getBoolean("force_test_dc", false)
+        }
+        listOf(etFakeTls, etPoolSize, etBufferKb, etCfDomain, cbCfEnabled, cbDisableSecure, cbForceTestDc).forEach {
+            root.addView(it)
+        }
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle("⚙️ Настройки ядра TG-прокси")
+            .setView(root)
+            .setPositiveButton("Сохранить") { _, _ ->
+                val domain = etFakeTls.text?.toString()?.trim().orEmpty().ifEmpty { "google.com" }
+                val pool = etPoolSize.text?.toString()?.toIntOrNull()?.coerceIn(1, 32) ?: 4
+                val buf = etBufferKb.text?.toString()?.toIntOrNull()?.coerceIn(8, 1024) ?: 64
+                val cfDom = etCfDomain.text?.toString()?.trim().orEmpty()
+                prefs.edit()
+                    .putString("fake_tls_domain", domain)
+                    .putInt("pool_size", pool)
+                    .putInt("buffer_kb", buf)
+                    .putString("cf_user_domain", cfDom)
+                    .putBoolean("cf_enabled", cbCfEnabled.isChecked)
+                    .putBoolean("disable_secure", cbDisableSecure.isChecked)
+                    .putBoolean("force_test_dc", cbForceTestDc.isChecked)
+                    .apply()
+                try {
+                    io.github.dovecoteescapee.byedpi.tgproxy.NativeTgWsProxy.setPoolSize(pool)
+                    io.github.dovecoteescapee.byedpi.tgproxy.NativeTgWsProxy.setBufferSizeKb(buf)
+                    io.github.dovecoteescapee.byedpi.tgproxy.NativeTgWsProxy.setCfProxyConfig(cbCfEnabled.isChecked, true, cfDom)
+                    io.github.dovecoteescapee.byedpi.tgproxy.NativeTgWsProxy.setDisableSecure(cbDisableSecure.isChecked)
+                    io.github.dovecoteescapee.byedpi.tgproxy.NativeTgWsProxy.setForceTestDc(cbForceTestDc.isChecked)
+                } catch (_: Throwable) {}
+                Toast.makeText(this, "Настройки TG-прокси сохранены ✓", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
+    }
+
+    private fun showGatewayActivationDialog() {
+        val code = io.github.dovecoteescapee.byedpi.warp.ProxyGatewayManager.getOrCreateActivationCode(this)
+        val root = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dpToPx(20f), dpToPx(12f), dpToPx(20f), dpToPx(8f))
+        }
+        val tvInfo = android.widget.TextView(this).apply {
+            text = "Для доступа к Прокси-шлюзу зарегистрируйте этот код в Telegram-боте:"
+            textSize = 14f
+        }
+        val tvCode = android.widget.TextView(this).apply {
+            text = code
+            textSize = 22f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            gravity = android.view.Gravity.CENTER
+            setPadding(0, dpToPx(12f), 0, dpToPx(12f))
+        }
+        val btnCopy = com.google.android.material.button.MaterialButton(this).apply {
+            text = "Скопировать код"
+            setOnClickListener {
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("code", code))
+                Toast.makeText(this@MainActivity, "Код скопирован: $code", Toast.LENGTH_SHORT).show()
+            }
+        }
+        val btnBot = com.google.android.material.button.MaterialButton(this).apply {
+            text = "Открыть Telegram-бота"
+            setOnClickListener {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://t.me/ByedpiRussiaBot?start=$code")))
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Не удалось открыть Telegram", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        root.addView(tvInfo)
+        root.addView(tvCode)
+        root.addView(btnCopy)
+        root.addView(btnBot)
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle("🔐 Активация Прокси-шлюза")
+            .setView(root)
+            .setPositiveButton("Проверить активацию", null)
+            .setNegativeButton("Отмена", null)
+            .create()
+
+        dialog.setOnShowListener {
+            val btn = dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE)
+            btn.setOnClickListener {
+                btn.isEnabled = false
+                btn.text = "Проверка..."
+                lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    val activated = try {
+                        val url = java.net.URL("https://byedpi-russia-ota-default-rtdb.firebaseio.com/activations/$code.json")
+                        val conn = url.openConnection() as java.net.HttpURLConnection
+                        conn.connectTimeout = 5000
+                        conn.readTimeout = 5000
+                        val body = conn.inputStream.bufferedReader().readText().trim()
+                        body.isNotEmpty() && body != "null" && body != "false"
+                    } catch (_: Exception) {
+                        false
+                    }
+                    runOnUiThread {
+                        if (activated) {
+                            io.github.dovecoteescapee.byedpi.warp.ProxyGatewayManager.setActivated(this@MainActivity, true)
+                            Toast.makeText(this@MainActivity, "Доступ к Прокси-шлюзу открыт!", Toast.LENGTH_SHORT).show()
+                            dialog.dismiss()
+                            binding.m3SwitchProxyGateway.isChecked = true
+                        } else {
+                            btn.isEnabled = true
+                            btn.text = "Проверить активацию"
+                            Toast.makeText(this@MainActivity, "Код $code ещё не активирован в боте", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private var isGatewayChecking = false
+
+    private fun showProxyGatewayDialog() {
+        if (isGatewayChecking) return
+        isGatewayChecking = true
+        binding.m3SwitchWarp.isEnabled = false
+        binding.m3CardWarp.isEnabled = false
+        binding.m3SwitchProxyGateway.isEnabled = false
+
+        val greenColor = android.graphics.Color.parseColor("#00E676")
+        val grayColor = android.graphics.Color.parseColor("#78909C")
+
+        binding.m3ProxyGatewayPanel.visibility = View.VISIBLE
+        binding.gwLblDevice.setTextColor(greenColor)
+        binding.gwLblProxy.setTextColor(grayColor)
+        binding.gwLblNet.setTextColor(grayColor)
+        binding.gwChain1.setStage(0)
+        binding.gwChain2.setStage(-1)
+        binding.gwTvStatus.text = "Поиск рабочего прокси-шлюза..."
+
+        lifecycleScope.launch {
+            val best = io.github.dovecoteescapee.byedpi.warp.ProxyGatewayManager.findBestProxy()
+            if (isFinishing || isDestroyed) return@launch
+            if (best != null) {
+                io.github.dovecoteescapee.byedpi.warp.ProxyGatewayManager.saveSelectedProxy(this@MainActivity, best)
+                io.github.dovecoteescapee.byedpi.warp.ProxyGatewayManager.setEnabled(this@MainActivity, true)
+                binding.gwChain1.setStage(3)
+                binding.gwChain2.setStage(1)
+                binding.gwLblProxy.setTextColor(greenColor)
+                binding.gwTvStatus.text = "Шлюз: ${best.host}:${best.port} (${best.pingMs} ms) • Проверка выхода..."
+
+                delay(700)
+                if (isFinishing || isDestroyed) return@launch
+                binding.gwChain2.setStage(3)
+                binding.gwLblNet.setTextColor(greenColor)
+                binding.gwTvStatus.text = "Подключение выполнено (${best.host}:${best.port})"
+
+                delay(800)
+                if (isFinishing || isDestroyed) return@launch
+                binding.m3ProxyGatewayPanel.visibility = View.GONE
+
+                val gwConfig = io.github.dovecoteescapee.byedpi.vless.VlessConfig(
+                    id = "proxy_gateway",
+                    name = "Прокси-шлюз (${best.host}:${best.port})",
+                    protocol = "socks",
+                    address = best.host,
+                    port = best.port,
+                    uuid = ""
+                )
+                io.github.dovecoteescapee.byedpi.vless.VlessManager.removeConfig(this@MainActivity, gwConfig.id)
+                io.github.dovecoteescapee.byedpi.vless.VlessManager.addConfig(this@MainActivity, gwConfig)
+                io.github.dovecoteescapee.byedpi.vless.VlessManager.setSelectedConfigId(this@MainActivity, gwConfig.id)
+                VlessVpnService.start(this@MainActivity)
+            } else {
+                binding.gwChain1.setStage(0, isFailed = true)
+                binding.gwTvStatus.text = "Не удалось найти рабочий шлюз"
+                binding.m3SwitchProxyGateway.isChecked = false
+                io.github.dovecoteescapee.byedpi.warp.ProxyGatewayManager.setEnabled(this@MainActivity, false)
+                delay(1500)
+                if (!isFinishing && !isDestroyed) {
+                    binding.m3ProxyGatewayPanel.visibility = View.GONE
+                }
+            }
+            isGatewayChecking = false
+            updateM3State()
+        }
+    }
+
     private fun showWarpConfigsDialog() {
         val root = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
@@ -1569,6 +1788,25 @@ class MainActivity : BaseActivity() {
             setSwitchLoading(binding.m3SwitchWarp, binding.m3ProgressWarp, true)
             toggleWarp()
         }
+        binding.m3SwitchProxyGateway.isChecked = io.github.dovecoteescapee.byedpi.warp.ProxyGatewayManager.isEnabled(this)
+        binding.m3SwitchProxyGateway.setOnCheckedChangeListener { _, isChecked ->
+            if (isChecked) {
+                if (!io.github.dovecoteescapee.byedpi.warp.ProxyGatewayManager.isActivated(this)) {
+                    binding.m3SwitchProxyGateway.isChecked = false
+                    showGatewayActivationDialog()
+                } else {
+                    showProxyGatewayDialog()
+                }
+            } else {
+                io.github.dovecoteescapee.byedpi.warp.ProxyGatewayManager.setEnabled(this, false)
+                VlessVpnService.stop(this)
+                Toast.makeText(this, "Прокси-шлюз отключён", Toast.LENGTH_SHORT).show()
+            }
+        }
+        binding.m3CardWarp.setOnLongClickListener {
+            showProxyGatewayDialog()
+            true
+        }
 
         binding.m3BtnWarpModeMasque.alpha = 0.55f
 
@@ -1678,6 +1916,10 @@ class MainActivity : BaseActivity() {
         binding.m3CardTg.setOnClickListener {
             setSwitchLoading(binding.m3SwitchTg, binding.m3ProgressTg, true)
             toggleTgProxy()
+        }
+        binding.m3CardTg.setOnLongClickListener {
+            showTgProxySettingsDialog()
+            true
         }
         binding.m3BtnTgOpen.setOnClickListener {
             if (!TgWsProxyService.isRunning.value) {
@@ -2160,6 +2402,11 @@ class MainActivity : BaseActivity() {
             WarpVpnService.isRunning.value ||
             VlessVpnService.isRunning.value ||
             TgWsProxyService.isRunning.value
+
+        binding.m3SwitchWarp.isEnabled = !isGatewayChecking
+        binding.m3CardWarp.isEnabled = !isGatewayChecking
+        binding.m3SwitchProxyGateway.isEnabled = !isGatewayChecking && !isAnyRunning
+        binding.m3SwitchProxyGateway.alpha = if (binding.m3SwitchProxyGateway.isEnabled) 1.0f else 0.5f
 
         if (!isAnyRunning) {
             lastRxBytes = 0L

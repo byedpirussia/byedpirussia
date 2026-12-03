@@ -376,7 +376,7 @@ data class VlessConfig(
 
         // Log config
         val log = JSONObject()
-        log.put("loglevel", "warning")
+        log.put("loglevel", "info")
         root.put("log", log)
 
         // Inbounds - SOCKS5 inbound on 127.0.0.1:localSocksPort
@@ -647,6 +647,17 @@ data class VlessConfig(
                     put("streamSettings", streamSettings)
                 }
 
+                "socks" -> {
+                    put("protocol", "socks")
+                    put("settings", JSONObject().apply {
+                        put("servers", JSONArray().apply {
+                            put(JSONObject().apply {
+                                put("address", address)
+                                put("port", port)
+                            })
+                        })
+                    })
+                }
                 "shadowsocks" -> {
                     put("protocol", "shadowsocks")
                     val serversArray = JSONArray().apply {

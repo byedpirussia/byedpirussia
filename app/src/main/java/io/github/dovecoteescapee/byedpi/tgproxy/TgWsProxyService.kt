@@ -240,10 +240,19 @@ class TgWsProxyService : Service() {
 
             try {
                 ensureCfProxyCache()
-                // Settings matching tg-ws-proxy defaults
-                NativeTgWsProxy.setPoolSize(4)
+                val tgPrefs = getSharedPreferences("tg_proxy_prefs", MODE_PRIVATE)
+                try { NativeTgWsProxy.setPoolSize(tgPrefs.getInt("pool_size", 4)) } catch (_: Throwable) {}
+                try { NativeTgWsProxy.setBufferSizeKb(tgPrefs.getInt("buffer_kb", 64)) } catch (_: Throwable) {}
                 NativeTgWsProxy.setCfProxyCacheDir(cacheDir.absolutePath)
-                NativeTgWsProxy.setCfProxyConfig(true, true, "")
+                try {
+                    NativeTgWsProxy.setCfProxyConfig(
+                        tgPrefs.getBoolean("cf_enabled", true),
+                        true,
+                        tgPrefs.getString("cf_user_domain", "") ?: ""
+                    )
+                } catch (_: Throwable) {}
+                try { NativeTgWsProxy.setDisableSecure(tgPrefs.getBoolean("disable_secure", false)) } catch (_: Throwable) {}
+                try { NativeTgWsProxy.setForceTestDc(tgPrefs.getBoolean("force_test_dc", false)) } catch (_: Throwable) {}
 
                 val finalSecret = if (secretKey.isNotBlank()) secretKey else getTgProxyBaseSecret()
                 setTgProxyBaseSecret(finalSecret)

@@ -99,9 +99,24 @@ class VlessServerAdapter(
 
     fun setPing(id: String, ping: Long) {
         pingResults[id] = ping
-        val index = items.indexOfFirst { it.id == id }
-        if (index != -1) {
-            notifyItemChanged(index)
+        if (ping > 0L) {
+            items = items.sortedWith(compareBy<VlessConfig> {
+                val p = pingResults[it.id]
+                when {
+                    p != null && p > 0L -> 0
+                    p == -2L || p == null -> 1
+                    else -> 2
+                }
+            }.thenBy {
+                val p = pingResults[it.id]
+                if (p != null && p > 0L) p else Long.MAX_VALUE
+            })
+            notifyDataSetChanged()
+        } else {
+            val index = items.indexOfFirst { it.id == id }
+            if (index != -1) {
+                notifyItemChanged(index)
+            }
         }
     }
 

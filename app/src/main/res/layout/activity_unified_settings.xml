@@ -252,7 +252,18 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Telegram Прокси"
+                            android:layout_marginBottom="12dp"
+                            android:text="Telegram Прокси" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_other_tg_proxy"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginBottom="8dp"
+                            android:text="✈️ Настройки ядра TG-прокси"
+                            android:textAllCaps="false"
+                            app:cornerRadius="14dp" />
                             android:textSize="16sp"
                             android:textStyle="bold" />
 
@@ -335,7 +346,17 @@
                             style="@style/Widget.Material3.Button.TonalButton"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:layout_marginBottom="8dp"
                             android:text="🎭 Настройки камуфляжа"
+                            android:textAllCaps="false"
+                            app:cornerRadius="14dp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_other_guide"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="📖 Инструкция по приложению"
                             android:textAllCaps="false"
                             app:cornerRadius="14dp" />
                     </LinearLayout>

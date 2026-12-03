@@ -351,6 +351,7 @@ class WarpVpnService : VpnService() {
 
                 // Cleanly teardown previous tunnel handle
                 WarpMasqueClient.stop()
+            ProxyGatewayManager.stopUdpRelay()
                 if (tunnelHandle >= 0) {
                     try {
                         GoBackend.awgTurnOff(tunnelHandle)
@@ -706,12 +707,27 @@ class WarpVpnService : VpnService() {
             return
         }
 
+        val gwProxy = if (ProxyGatewayManager.isEnabled(this)) ProxyGatewayManager.getSelectedProxy(this) else null
+
         // Используем высокоскоростное нативное ядро GoBackend с обходом ТСПУ (AWG 3.1) и защитой сокетов
         val uapi = AwgUapiFormatter.toUapi(finalParsed)
-        Log.d(TAG, "Starting GoBackend.awgTurnOn with UAPI length: ${uapi.length} for endpoint: $resolvedEndpoint")
+        var effectiveUapi = uapi
+        if (gwProxy != null) {
+            val epParts = resolvedEndpoint.split(":")
+            val tHost = epParts.getOrNull(0) ?: "162.159.192.1"
+            val tPort = epParts.getOrNull(1)?.toIntOrNull() ?: 2408
+            val relayPort = ProxyGatewayManager.startUdpRelay(gwProxy.host, gwProxy.port, tHost, tPort, this)
+            if (relayPort != null) {
+                effectiveUapi = uapi.replace("endpoint=$resolvedEndpoint", "endpoint=127.0.0.1:$relayPort")
+                Log.i(TAG, "WARP routed via Proxy Gateway ${gwProxy.host}:${gwProxy.port} (local relay 127.0.0.1:$relayPort)")
+            } else {
+                Log.w(TAG, "Proxy Gateway ${gwProxy.host}:${gwProxy.port} does not support UDP ASSOCIATE, falling back to direct")
+            }
+        }
+        Log.d(TAG, "Starting GoBackend.awgTurnOn with UAPI length: ${effectiveUapi.length} for endpoint: $resolvedEndpoint")
 
         val nativeFd = pfd.detachFd()
-        val handle = GoBackend.awgTurnOn("awg0", nativeFd, uapi)
+        val handle = GoBackend.awgTurnOn("awg0", nativeFd, effectiveUapi)
         if (handle < 0) {
             try {
                 android.os.ParcelFileDescriptor.adoptFd(nativeFd).close()
@@ -743,6 +759,7 @@ class WarpVpnService : VpnService() {
         _connectionStatus.value = "Приостановлен"
         try {
             WarpMasqueClient.stop()
+            ProxyGatewayManager.stopUdpRelay()
             if (tunnelHandle >= 0) {
                 GoBackend.awgTurnOff(tunnelHandle)
             }
@@ -769,6 +786,7 @@ class WarpVpnService : VpnService() {
     private suspend fun stopTunnelInternal() {
         try {
             WarpMasqueClient.stop()
+            ProxyGatewayManager.stopUdpRelay()
             if (tunnelHandle >= 0) {
                 GoBackend.awgTurnOff(tunnelHandle)
                 tunnelHandle = -1
