@@ -8,13 +8,14 @@ import io.github.dovecoteescapee.byedpi.databinding.ItemVlessServerBinding
 class VlessServerAdapter(
     private var items: List<VlessConfig>,
     private var selectedId: String?,
+    initialPings: Map<String, Long> = emptyMap(),
     private val onSelect: (VlessConfig) -> Unit,
     private val onEdit: (VlessConfig) -> Unit,
     private val onPingSingle: (VlessConfig) -> Unit,
     private val onDelete: (VlessConfig) -> Unit
 ) : RecyclerView.Adapter<VlessServerAdapter.ViewHolder>() {
 
-    private val pingResults = mutableMapOf<String, Long>()
+    private val pingResults = mutableMapOf<String, Long>().apply { putAll(initialPings) }
 
     class ViewHolder(val binding: ItemVlessServerBinding) : RecyclerView.ViewHolder(binding.root)
 
@@ -46,7 +47,18 @@ class VlessServerAdapter(
             holder.binding.tvServerName.text = item.name.ifBlank { "${item.address}:${item.port}" }
             holder.binding.tvServerDetails.text = "${item.protocol.uppercase()} • ${item.address}:${item.port}$securityInfo$transportInfo"
         }
-        holder.binding.rbSelected.isChecked = (item.id == selectedId)
+        val isSelected = (item.id == selectedId)
+        holder.binding.rbSelected.isChecked = isSelected
+        val ctx = holder.itemView.context
+        val tv = android.util.TypedValue()
+        val bgAttr = if (isSelected) com.google.android.material.R.attr.colorSecondaryContainer else com.google.android.material.R.attr.colorSurfaceContainerLow
+        val strokeAttr = if (isSelected) androidx.appcompat.R.attr.colorPrimary else com.google.android.material.R.attr.colorOutlineVariant
+        ctx.theme.resolveAttribute(bgAttr, tv, true)
+        holder.binding.cardServer.setCardBackgroundColor(tv.data)
+        ctx.theme.resolveAttribute(strokeAttr, tv, true)
+        holder.binding.cardServer.strokeColor = tv.data
+        holder.binding.cardServer.strokeWidth = ((if (isSelected) 1.5f else 0.75f) * ctx.resources.displayMetrics.density).toInt()
+        io.github.dovecoteescapee.byedpi.utility.ExpressiveMotion.attachSpringPress(holder.binding.cardServer, 0.97f)
 
         if (item.desyncStrategyId.isNotBlank()) {
             holder.binding.tvStrategyBadge.visibility = android.view.View.VISIBLE
@@ -97,9 +109,14 @@ class VlessServerAdapter(
         }
     }
 
-    fun setPing(id: String, ping: Long) {
+    fun markAllPending(ids: List<String>) {
+        ids.forEach { pingResults[it] = -2L }
+        notifyDataSetChanged()
+    }
+
+    fun setPing(id: String, ping: Long, sortNow: Boolean = true) {
         pingResults[id] = ping
-        if (ping > 0L) {
+        if (sortNow && ping > 0L) {
             items = items.sortedWith(compareBy<VlessConfig> {
                 val p = pingResults[it.id]
                 when {
@@ -122,9 +139,13 @@ class VlessServerAdapter(
 
     fun getPing(id: String): Long? = pingResults[id]
 
-    fun updateList(newItems: List<VlessConfig>, currentSelectedId: String?) {
+    fun updateList(newItems: List<VlessConfig>, currentSelectedId: String?, newPings: Map<String, Long>? = null) {
         items = newItems
         selectedId = currentSelectedId
+        if (newPings != null) {
+            pingResults.clear()
+            pingResults.putAll(newPings)
+        }
         notifyDataSetChanged()
     }
 }

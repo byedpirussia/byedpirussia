@@ -58,9 +58,12 @@ object BottomNavHelper {
                 icon?.setColorFilter(accent)
                 text?.setTextColor(accent)
                 text?.setTypeface(text.typeface, Typeface.BOLD)
+                ExpressiveMotion.springPop(container, 0.92f)
             } else {
                 container.background = null
             }
+
+            ExpressiveMotion.attachSpringPress(container, 0.91f)
 
             if (isTv) {
                 container.isFocusable = true
@@ -92,7 +95,7 @@ object BottomNavHelper {
                 activity.startActivity(intent)
                 @Suppress("DEPRECATION")
                 if (AppearanceManager.isAnimationsEnabled(activity)) {
-                    activity.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+                    activity.overridePendingTransition(R.anim.m3_screen_enter, R.anim.m3_screen_exit)
                 } else {
                     activity.overridePendingTransition(0, 0)
                 }

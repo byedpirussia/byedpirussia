@@ -116,12 +116,12 @@ class VlessListActivity : BaseActivity() {
         return if (subIndex in subs.indices) subs[subIndex] else null
     }
 
-    private fun loadServers() {
-        val allConfigs = VlessManager.getConfigs(this)
-        val selected = VlessManager.getSelectedConfig(this)
-        val subs = VlessManager.getSubscriptions(this)
+    private var loadServersJob: kotlinx.coroutines.Job? = null
 
+    private fun loadServers() {
+        val tabIndexSnapshot = selectedTabIndex
         val currentSub = getCurrentSubUrl()
+        io.github.dovecoteescapee.byedpi.utility.ExpressiveMotion.beginExpressiveLayoutTransition(binding.appBarLayout, 220L)
         if (currentSub != null) {
             binding.subControlBar.visibility = View.VISIBLE
             val subName = BuiltinSubscriptions.getDisplayName(currentSub)
@@ -141,61 +141,70 @@ class VlessListActivity : BaseActivity() {
             binding.subControlBar.visibility = View.GONE
         }
 
-        // Фильтрация по выбранной вкладке
-        val filtered = when (selectedTabIndex) {
-            0 -> allConfigs // Все
-            1 -> allConfigs.filter { it.subscriptionUrl.isBlank() } // Одиночные ключи
-            else -> {
-                val subUrl = getCurrentSubUrl() ?: ""
-                allConfigs.filter { it.subscriptionUrl == subUrl }
-            }
-        }
+        loadServersJob?.cancel()
+        loadServersJob = lifecycleScope.launch {
+            val (sortedFiltered, selectedId, pingsMap) = withContext(Dispatchers.Default) {
+                val allConfigs = VlessManager.getConfigs(this@VlessListActivity)
+                val selected = VlessManager.getSelectedConfig(this@VlessListActivity)
+                val pings = VlessManager.getAllPings(this@VlessListActivity)
 
-        val sortedFiltered = filtered.sortedWith(compareBy<VlessConfig> {
-            val p = VlessManager.getPing(this, it.id)
-            when {
-                p != null && p > 0L -> 0
-                p == null -> 1
-                else -> 2
-            }
-        }.thenBy {
-            val p = VlessManager.getPing(this, it.id)
-            if (p != null && p > 0L) p else Long.MAX_VALUE
-        })
-
-        if (sortedFiltered.isEmpty()) {
-            binding.tvEmpty.visibility = View.VISIBLE
-            binding.rvServers.visibility = View.GONE
-        } else {
-            binding.tvEmpty.visibility = View.GONE
-            binding.rvServers.visibility = View.VISIBLE
-        }
-
-        if (adapter == null) {
-            adapter = VlessServerAdapter(
-                items = sortedFiltered,
-                selectedId = selected?.id,
-                onSelect = { config ->
-                    VlessManager.setSelectedConfigId(this, config.id)
-                    if (VlessVpnService.isRunning.value) {
-                        // Restart VPN to apply new server
-                        VlessVpnService.stop(this)
-                        VlessVpnService.start(this)
+                val filtered = when (tabIndexSnapshot) {
+                    0 -> allConfigs
+                    1 -> allConfigs.filter { it.subscriptionUrl.isBlank() }
+                    else -> {
+                        val subUrl = currentSub ?: ""
+                        allConfigs.filter { it.subscriptionUrl == subUrl }
                     }
-                },
-                onEdit = { config ->
-                    showEditServerDialog(config)
-                },
-                onPingSingle = { config ->
-                    pingSingleServer(config)
-                },
-                onDelete = { config ->
-                    showDeleteConfirm(config)
                 }
-            )
-            binding.rvServers.adapter = adapter
-        } else {
-            adapter?.updateList(filtered, selected?.id)
+
+                val sorted = filtered.sortedWith(compareBy<VlessConfig> {
+                    val p = pings[it.id]
+                    when {
+                        p != null && p > 0L -> 0
+                        p == null -> 1
+                        else -> 2
+                    }
+                }.thenBy {
+                    val p = pings[it.id]
+                    if (p != null && p > 0L) p else Long.MAX_VALUE
+                })
+                Triple(sorted, selected?.id, pings)
+            }
+
+            if (sortedFiltered.isEmpty()) {
+                binding.tvEmpty.visibility = View.VISIBLE
+                binding.rvServers.visibility = View.GONE
+            } else {
+                binding.tvEmpty.visibility = View.GONE
+                binding.rvServers.visibility = View.VISIBLE
+            }
+
+            if (adapter == null) {
+                adapter = VlessServerAdapter(
+                    items = sortedFiltered,
+                    selectedId = selectedId,
+                    initialPings = pingsMap,
+                    onSelect = { config ->
+                        VlessManager.setSelectedConfigId(this@VlessListActivity, config.id)
+                        if (VlessVpnService.isRunning.value) {
+                            VlessVpnService.stop(this@VlessListActivity)
+                            VlessVpnService.start(this@VlessListActivity)
+                        }
+                    },
+                    onEdit = { config ->
+                        showEditServerDialog(config)
+                    },
+                    onPingSingle = { config ->
+                        pingSingleServer(config)
+                    },
+                    onDelete = { config ->
+                        showDeleteConfirm(config)
+                    }
+                )
+                binding.rvServers.adapter = adapter
+            } else {
+                adapter?.updateList(sortedFiltered, selectedId, pingsMap)
+            }
         }
     }
 
@@ -675,12 +684,13 @@ class VlessListActivity : BaseActivity() {
 
         binding.btnTestPing.isEnabled = false
         binding.btnTestPing.text = "Тестирование..."
+        io.github.dovecoteescapee.byedpi.utility.ExpressiveMotion.beginExpressiveLayoutTransition(binding.appBarLayout, 240L)
         binding.pingProgressBarContainer.visibility = View.VISIBLE
         binding.pingProgressIndicator.max = configsToTest.size
         binding.pingProgressIndicator.progress = 0
 
         // Помечаем все серверы как ожидающие проверки (-2L)
-        configsToTest.forEach { adapter?.setPing(it.id, -2L) }
+        adapter?.markAllPending(configsToTest.map { it.id })
 
         val method = VlessManager.getPingMethod(this)
         lifecycleScope.launch(Dispatchers.IO) {
@@ -714,7 +724,7 @@ class VlessListActivity : BaseActivity() {
                             }
 
                             withContext(Dispatchers.Main) {
-                                adapter?.setPing(config.id, ping)
+                                adapter?.setPing(config.id, ping, sortNow = false)
                                 VlessManager.setPing(this@VlessListActivity, config.id, ping)
                                 testedCount++
                                 binding.pingProgressIndicator.progress = testedCount

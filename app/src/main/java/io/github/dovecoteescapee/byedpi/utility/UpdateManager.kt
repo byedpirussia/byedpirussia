@@ -51,7 +51,7 @@ object UpdateManager {
 
                 val currentVer = BuildConfig.VERSION_NAME.substringBefore("-")
                 if (remoteVersion.isNotBlank() &&
-                    remoteVersion != currentVer &&
+                    isNewerVersion(remoteVersion, currentVer) &&
                     apkUrl.isNotBlank()
                 ) {
                     withContext(Dispatchers.Main) {
@@ -134,15 +134,29 @@ object UpdateManager {
             .show()
 
         CoroutineScope(Dispatchers.IO).launch {
+            var conn: HttpURLConnection? = null
             try {
                 val tmpFile = File(activity.cacheDir, "update_${version}.tmp")
                 val finalFile = File(activity.cacheDir, "update_${version}.apk")
-                val conn = (URL(apkUrl).openConnection() as HttpURLConnection).apply {
+                conn = (URL(apkUrl).openConnection() as HttpURLConnection).apply {
                     instanceFollowRedirects = true
                     connectTimeout = 15000
                     readTimeout = 30000
                 }
-                val total = conn.contentLength.coerceAtLeast(1)
+                val respCode = conn.responseCode
+                if (respCode !in 200..299) {
+                    throw IllegalStateException("Сервер вернул HTTP $respCode")
+                }
+                val total = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    conn.contentLengthLong
+                } else {
+                    conn.contentLength.toLong()
+                }
+                if (total <= 0L) {
+                    withContext(Dispatchers.Main) {
+                        if (dlg.isShowing) pb.isIndeterminate = true
+                    }
+                }
                 var lastUiUpdate = 0L
                 var lastBytes = 0L
                 conn.inputStream.use { input ->
@@ -163,18 +177,34 @@ object UpdateManager {
                                 } else {
                                     String.format(java.util.Locale.US, "%.0f КБ/с", speedBytes / 1024.0)
                                 }
-                                val pct = ((downloaded * 100) / total).toInt().coerceIn(0, 100)
                                 lastUiUpdate = now
                                 lastBytes = downloaded
                                 withContext(Dispatchers.Main) {
                                     if (dlg.isShowing) {
-                                        pb.progress = pct
-                                        tvProgress.text = "Скачано: $pct%  •  $speedStr"
+                                        if (total > 0L) {
+                                            val pct = ((downloaded * 100) / total).toInt().coerceIn(0, 100)
+                                            pb.progress = pct
+                                            tvProgress.text = "Скачано: $pct%  •  $speedStr"
+                                        } else {
+                                            val mb = downloaded / (1024.0 * 1024.0)
+                                            tvProgress.text = String.format(java.util.Locale.US, "Скачано: %.1f МБ  •  %s", mb, speedStr)
+                                        }
                                     }
                                 }
                             }
                         }
                     }
+                }
+                // Проверяем, что скачанный файл действительно APK (ZIP-заголовок 'PK' и размер > 1 МБ)
+                if (!tmpFile.exists() || tmpFile.length() < 1024 * 1024) {
+                    tmpFile.delete()
+                    throw IllegalStateException("Скачанный файл повреждён или слишком мал")
+                }
+                val magic = ByteArray(2)
+                tmpFile.inputStream().use { it.read(magic) }
+                if (magic[0] != 0x50.toByte() || magic[1] != 0x4B.toByte()) {
+                    tmpFile.delete()
+                    throw IllegalStateException("Скачанный файл не является валидным APK")
                 }
                 if (finalFile.exists()) finalFile.delete()
                 tmpFile.renameTo(finalFile)
@@ -196,8 +226,22 @@ object UpdateManager {
                     if (dlg.isShowing) dlg.dismiss()
                     Toast.makeText(activity, "Ошибка загрузки: ${e.message}", Toast.LENGTH_LONG).show()
                 }
+            } finally {
+                try { conn?.disconnect() } catch (_: Exception) {}
             }
         }
+    }
+
+    private fun isNewerVersion(remote: String, current: String): Boolean {
+        val rParts = remote.replace(Regex("[^0-9.]"), "").split(".").mapNotNull { it.toIntOrNull() }
+        val cParts = current.replace(Regex("[^0-9.]"), "").split(".").mapNotNull { it.toIntOrNull() }
+        val maxLen = maxOf(rParts.size, cParts.size)
+        for (i in 0 until maxLen) {
+            val r = rParts.getOrElse(i) { 0 }
+            val c = cParts.getOrElse(i) { 0 }
+            if (r != c) return r > c
+        }
+        return false
     }
 
     private fun installApk(activity: Activity, file: File) {

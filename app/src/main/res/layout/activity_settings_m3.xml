@@ -450,6 +450,16 @@
                 android:text="Проверить обновления"
                 android:textAllCaps="false"
                 app:cornerRadius="16dp" />
+
+            <TextView
+                android:id="@+id/tv_core_app_version"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:gravity="center"
+                android:text="ByeDPI Россия v1.7.3"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="12sp" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 

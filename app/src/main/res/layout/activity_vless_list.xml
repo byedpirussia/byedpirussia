@@ -130,7 +130,9 @@
                     android:id="@+id/ping_progress_indicator"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    app:trackCornerRadius="4dp" />
+                    app:trackCornerRadius="8dp"
+                    app:trackStopIndicatorSize="4dp"
+                    app:trackThickness="8dp" />
 
                 <TextView
                     android:id="@+id/tv_ping_batch_status"
@@ -292,12 +294,11 @@
             android:textSize="15sp"
             android:visibility="gone" />
 
-        <com.google.android.material.progressindicator.CircularProgressIndicator
+        <com.google.android.material.loadingindicator.LoadingIndicator
             android:id="@+id/progress_bar"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:indeterminate="true"
             android:visibility="gone" />
     </FrameLayout>
 

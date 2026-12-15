@@ -162,6 +162,7 @@
         </service>
 
         <service android:name=".vless.VlessVpnService"
+            android:process=":vless"
             android:permission="android.permission.BIND_VPN_SERVICE"
             android:foregroundServiceType="specialUse"
             android:exported="false">

@@ -57,14 +57,14 @@ object WarpGenerator {
     ) {
         fun toAmneziaWgConfig(version: String = "3.1"): String {
             if (rawAwgConfig.isNotBlank() && rawAwgConfig.contains("H1 =") && rawAwgConfig.contains("I1 =")) {
-                val clean = rawAwgConfig.trim()
-                return clean.replace("engage.cloudflareclient.com:500", "162.159.192.1:500")
+                val clean = rawAwgConfig.trim().replace("engage.cloudflareclient.com:500", "162.159.192.1:500")
+                return WarpConfigManager.applyJunkParamsToConfig(clean, 16, 40, 70)
             }
             val (h1, h2, h3, h4) = listOf(1, 2, 3, 4)
-            // Новая динамическая стратегия AWG 3.1+ со случайным джиттером
-            val jc = if (version == "3.1") Random.nextInt(5, 9) else 7
-            val jmin = Random.nextInt(42, 65)
-            val jmax = Random.nextInt(190, 260)
+            // Боевая стратегия AWG 3.1 по умолчанию: Jc=16, Jmin=40, Jmax=70
+            val jc = 16
+            val jmin = 40
+            val jmax = 70
             return """[Interface]
 PrivateKey = $privKey
 Address = $clientIpv4, $clientIpv6
@@ -146,14 +146,16 @@ Endpoint = $endpoint
 
     suspend fun generateConfig(): Result<WarpProfile> = withContext(Dispatchers.IO) {
         // 1. Попытка получить свежий зарегистрированный конфиг Cloudflare
+        var primaryConn: HttpURLConnection? = null
         try {
             val url = URL(WARP_API_ENDPOINT)
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 8000
                 readTimeout = 10000
-                setRequestProperty("User-Agent", "WARP-Generator/2.0")
+                setRequestProperty("User-Agent", "ByeDPI-Russia-Android/1.7.3")
             }
+            primaryConn = conn
             if (conn.responseCode in 200..299) {
                 val body = conn.inputStream.bufferedReader().use(BufferedReader::readText)
                 val json = JSONObject(body)
@@ -173,7 +175,8 @@ Endpoint = $endpoint
                             peerPub = peerPub,
                             clientIpv4 = ipv4,
                             clientIpv6 = ipv6,
-                            endpoint = "162.159.192.1:500"
+                            endpoint = "162.159.192.1:500",
+                            rawAwgConfig = importText
                         )
                         return@withContext Result.success(profile)
                     }
@@ -181,18 +184,21 @@ Endpoint = $endpoint
             }
         } catch (e: Exception) {
             Log.w(TAG, "Primary WARP generation notice: ${e.message}")
+        } finally {
+            try { primaryConn?.disconnect() } catch (_: Exception) {}
         }
 
         for (endpointUrl in ENDPOINTS) {
+            var conn: HttpURLConnection? = null
             try {
                 Log.d(TAG, "Trying WARP endpoint: $endpointUrl")
                 val url = URL(endpointUrl)
-                val conn = (url.openConnection() as HttpURLConnection).apply {
+                conn = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 5000
                     readTimeout = 5000
                     setRequestProperty("X-Client", "WARP")
-                    setRequestProperty("User-Agent", "WARP-Generator/2.0")
+                    setRequestProperty("User-Agent", "ByeDPI-Russia-Android/1.7.3")
                 }
 
                 val code = conn.responseCode
@@ -217,6 +223,8 @@ Endpoint = $endpoint
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to fetch from $endpointUrl: ${e.message}")
+            } finally {
+                try { conn?.disconnect() } catch (_: Exception) {}
             }
         }
 
@@ -240,13 +248,14 @@ Endpoint = $endpoint
         var awgConfigText = WarpConfigManager.DEFAULT_CONFIG
 
         for (apiUrl in MASQUE_API_ENDPOINTS) {
+            var conn: HttpURLConnection? = null
             try {
                 val url = URL(apiUrl)
-                val conn = (url.openConnection() as HttpURLConnection).apply {
+                conn = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 8000
                     readTimeout = 10000
-                    setRequestProperty("User-Agent", "ByeDPI-Russia-Android/1.6.9.9")
+                    setRequestProperty("User-Agent", "ByeDPI-Russia-Android/1.7.3")
                     setRequestProperty("Accept", "application/json")
                 }
 
@@ -278,6 +287,8 @@ Endpoint = $endpoint
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "MASQUE fetch ($apiUrl) notice: ${e.message}")
+            } finally {
+                try { conn?.disconnect() } catch (_: Exception) {}
             }
         }
 
@@ -335,18 +346,23 @@ Endpoint = $endpoint
 
             fun tryRegister(proxy: java.net.Proxy?): String? {
                 val conn = (if (proxy != null) regUrl.openConnection(proxy) else regUrl.openConnection()) as HttpURLConnection
-                conn.requestMethod = "POST"
-                conn.connectTimeout = 8000
-                conn.readTimeout = 10000
-                conn.doOutput = true
-                conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-                conn.setRequestProperty("User-Agent", "okhttp/3.12.1")
-                conn.setRequestProperty("CF-Client-Version", "a-6.11-2223")
-                conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
-                if (conn.responseCode in 200..299) {
-                    return conn.inputStream.bufferedReader().use(BufferedReader::readText)
+                return try {
+                    conn.requestMethod = "POST"
+                    conn.connectTimeout = 8000
+                    conn.readTimeout = 10000
+                    conn.doOutput = true
+                    conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                    conn.setRequestProperty("User-Agent", "okhttp/3.12.1")
+                    conn.setRequestProperty("CF-Client-Version", "a-6.11-2223")
+                    conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                    if (conn.responseCode in 200..299) {
+                        conn.inputStream.bufferedReader().use(BufferedReader::readText)
+                    } else {
+                        null
+                    }
+                } finally {
+                    try { conn.disconnect() } catch (_: Exception) {}
                 }
-                return null
             }
 
             var responseBody = try {
@@ -391,21 +407,28 @@ Endpoint = $endpoint
                 Address = $v4/32, $v6/128
                 DNS = 1.1.1.1, 1.0.0.1
                 MTU = 1280
-                Jc = 4
+                Jc = 16
                 Jmin = 40
                 Jmax = 70
                 S1 = 0
                 S2 = 0
+                S3 = 0
+                S4 = 0
                 H1 = 1
                 H2 = 2
                 H3 = 3
                 H4 = 4
+                I1 = <b 0xc50000000108><r 8><b 0x00004001><r 4><b 0x0000000000000000><t><r 1170>
+                I2 = <b 0x00000000><r 16>
+                I3 = <b 0x00000000><r 16>
+                I4 = <b 0x00000000><r 16>
+                I5 = <b 0x00000000><r 16>
 
                 [Peer]
                 PublicKey = $peerPub
                 AllowedIPs = 0.0.0.0/0, ::/0
                 Endpoint = $endpoint
-                PersistentKeepalive = 25
+                PersistentKeepalive = 15
             """.trimIndent()
 
             Result.success(awgConfig)

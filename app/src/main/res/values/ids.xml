@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="tag_spring_attached" type="id" />
+    <item name="tag_spring_x" type="id" />
+    <item name="tag_spring_y" type="id" />
+    <item name="tag_radius_anim" type="id" />
+    <item name="tag_color_anim" type="id" />
+    <item name="tag_icon_res" type="id" />
+    <item name="tag_height_anim" type="id" />
+</resources>

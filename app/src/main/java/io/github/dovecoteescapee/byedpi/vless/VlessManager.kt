@@ -20,6 +20,12 @@ object VlessManager {
     private const val KEY_SUB_USER_INFOS = "vless_sub_user_infos_map"
     private const val KEY_PING_METHOD = "vless_ping_method_setting"
 
+    private val cacheLock = Any()
+    @Volatile
+    private var cachedConfigs: List<VlessConfig>? = null
+    @Volatile
+    private var cachedPings: MutableMap<String, Long>? = null
+
     data class SubUserInfo(
         val uploadBytes: Long = 0L,
         val downloadBytes: Long = 0L,
@@ -102,24 +108,49 @@ object VlessManager {
     }
 
     fun setPing(context: Context, serverId: String, pingMs: Long) {
+        val snapshotJson: String
+        synchronized(cacheLock) {
+            val map = getOrLoadPingsLocked(context)
+            map[serverId] = pingMs
+            val obj = JSONObject()
+            for ((k, v) in map) {
+                obj.put(k, v)
+            }
+            snapshotJson = obj.toString()
+        }
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val jsonStr = prefs.getString(KEY_SERVER_PINGS, null) ?: "{}"
-        try {
-            val obj = JSONObject(jsonStr)
-            obj.put(serverId, pingMs)
-            prefs.edit().putString(KEY_SERVER_PINGS, obj.toString()).apply()
-        } catch (_: Exception) {}
+        prefs.edit().putString(KEY_SERVER_PINGS, snapshotJson).apply()
+    }
+
+    fun getAllPings(context: Context): Map<String, Long> {
+        synchronized(cacheLock) {
+            return HashMap(getOrLoadPingsLocked(context))
+        }
     }
 
     fun getPing(context: Context, serverId: String): Long? {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val jsonStr = prefs.getString(KEY_SERVER_PINGS, null) ?: return null
-        return try {
-            val obj = JSONObject(jsonStr)
-            if (obj.has(serverId)) obj.getLong(serverId) else null
-        } catch (_: Exception) {
-            null
+        synchronized(cacheLock) {
+            return getOrLoadPingsLocked(context)[serverId]
         }
+    }
+
+    private fun getOrLoadPingsLocked(context: Context): MutableMap<String, Long> {
+        cachedPings?.let { return it }
+        val map = HashMap<String, Long>()
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val jsonStr = prefs.getString(KEY_SERVER_PINGS, null)
+        if (!jsonStr.isNullOrBlank()) {
+            try {
+                val obj = JSONObject(jsonStr)
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    map[k] = obj.optLong(k, -1L)
+                }
+            } catch (_: Exception) {}
+        }
+        cachedPings = map
+        return map
     }
 
     fun getSubscriptions(context: Context): List<String> {
@@ -163,54 +194,63 @@ object VlessManager {
     }
 
     fun getConfigs(context: Context): List<VlessConfig> {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val jsonStr = prefs.getString(KEY_PROFILES, null) ?: return emptyList()
-        val list = mutableListOf<VlessConfig>()
-        try {
-            val jsonArray = JSONArray(jsonStr)
-            for (i in 0 until jsonArray.length()) {
-                val obj = jsonArray.getJSONObject(i)
-                list.add(
-                    VlessConfig(
-                        id = obj.optString("id"),
-                        subscriptionUrl = obj.optString("subscriptionUrl", ""),
-                        name = obj.optString("name"),
-                        address = obj.optString("address"),
-                        port = obj.optInt("port", 443),
-                        uuid = obj.optString("uuid"),
-                        protocol = obj.optString("protocol", "vless"),
-                        flow = obj.optString("flow"),
-                        encryption = obj.optString("encryption", "none"),
-                        transport = obj.optString("transport", "tcp"),
-                        security = obj.optString("security", "none"),
-                        sni = obj.optString("sni"),
-                        pbk = obj.optString("pbk"),
-                        sid = obj.optString("sid"),
-                        fp = obj.optString("fp", "chrome"),
-                        path = obj.optString("path"),
-                        host = obj.optString("host"),
-                        serviceName = obj.optString("serviceName"),
-                        obfs = obj.optString("obfs", ""),
-                        obfsPassword = obj.optString("obfsPassword", ""),
-                        allowInsecure = obj.optBoolean("allowInsecure", false),
-                        alterId = obj.optInt("alterId", 0),
-                        rawUri = obj.optString("rawUri"),
-                        isChain = obj.optBoolean("isChain", false),
-                        chainMode = obj.optString("chainMode", ""),
-                        chainHop1ConfigJson = obj.optString("chainHop1ConfigJson", ""),
-                        chainWarpConfigText = obj.optString("chainWarpConfigText", ""),
-                        desyncStrategyId = obj.optString("desyncStrategyId", "")
-                    )
-                )
+        cachedConfigs?.let { return it }
+        synchronized(cacheLock) {
+            cachedConfigs?.let { return it }
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val jsonStr = prefs.getString(KEY_PROFILES, null)
+            val list = mutableListOf<VlessConfig>()
+            if (!jsonStr.isNullOrBlank()) {
+                try {
+                    val jsonArray = JSONArray(jsonStr)
+                    for (i in 0 until jsonArray.length()) {
+                        val obj = jsonArray.getJSONObject(i)
+                        list.add(
+                            VlessConfig(
+                                id = obj.optString("id"),
+                                subscriptionUrl = obj.optString("subscriptionUrl", ""),
+                                name = obj.optString("name"),
+                                address = obj.optString("address"),
+                                port = obj.optInt("port", 443),
+                                uuid = obj.optString("uuid"),
+                                protocol = obj.optString("protocol", "vless"),
+                                flow = obj.optString("flow"),
+                                encryption = obj.optString("encryption", "none"),
+                                transport = obj.optString("transport", "tcp"),
+                                security = obj.optString("security", "none"),
+                                sni = obj.optString("sni"),
+                                pbk = obj.optString("pbk"),
+                                sid = obj.optString("sid"),
+                                fp = obj.optString("fp", "chrome"),
+                                path = obj.optString("path"),
+                                host = obj.optString("host"),
+                                serviceName = obj.optString("serviceName"),
+                                obfs = obj.optString("obfs", ""),
+                                obfsPassword = obj.optString("obfsPassword", ""),
+                                allowInsecure = obj.optBoolean("allowInsecure", false),
+                                alterId = obj.optInt("alterId", 0),
+                                rawUri = obj.optString("rawUri"),
+                                isChain = obj.optBoolean("isChain", false),
+                                chainMode = obj.optString("chainMode", ""),
+                                chainHop1ConfigJson = obj.optString("chainHop1ConfigJson", ""),
+                                chainWarpConfigText = obj.optString("chainWarpConfigText", ""),
+                                desyncStrategyId = obj.optString("desyncStrategyId", "")
+                            )
+                        )
+                    }
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
+            if (list.isEmpty()) {
+                list.add(DEFAULT_MASQUE_CONFIG)
+                cachedConfigs = list.toList()
+                saveConfigs(context, list)
+            } else {
+                cachedConfigs = list.toList()
+            }
+            return cachedConfigs!!
         }
-        if (list.isEmpty()) {
-            list.add(DEFAULT_MASQUE_CONFIG)
-            saveConfigs(context, list)
-        }
-        return list
     }
 
     val DEFAULT_MASQUE_CONFIG = VlessConfig(
@@ -227,7 +267,88 @@ object VlessManager {
         path = "/cdn-cgi/warp/masque"
     )
 
+    fun invalidateCache() {
+        synchronized(cacheLock) {
+            cachedConfigs = null
+            cachedPings = null
+        }
+    }
+
+    fun configToJson(cfg: VlessConfig): String {
+        return JSONObject().apply {
+            put("id", cfg.id)
+            put("subscriptionUrl", cfg.subscriptionUrl)
+            put("name", cfg.name)
+            put("address", cfg.address)
+            put("port", cfg.port)
+            put("uuid", cfg.uuid)
+            put("protocol", cfg.protocol)
+            put("flow", cfg.flow)
+            put("encryption", cfg.encryption)
+            put("transport", cfg.transport)
+            put("security", cfg.security)
+            put("sni", cfg.sni)
+            put("pbk", cfg.pbk)
+            put("sid", cfg.sid)
+            put("fp", cfg.fp)
+            put("path", cfg.path)
+            put("host", cfg.host)
+            put("serviceName", cfg.serviceName)
+            put("obfs", cfg.obfs)
+            put("obfsPassword", cfg.obfsPassword)
+            put("allowInsecure", cfg.allowInsecure)
+            put("alterId", cfg.alterId)
+            put("rawUri", cfg.rawUri)
+            put("isChain", cfg.isChain)
+            put("chainMode", cfg.chainMode)
+            put("chainHop1ConfigJson", cfg.chainHop1ConfigJson)
+            put("chainWarpConfigText", cfg.chainWarpConfigText)
+            put("desyncStrategyId", cfg.desyncStrategyId)
+        }.toString()
+    }
+
+    fun configFromJson(json: String): VlessConfig? {
+        return try {
+            val obj = JSONObject(json)
+            VlessConfig(
+                id = obj.optString("id"),
+                subscriptionUrl = obj.optString("subscriptionUrl", ""),
+                name = obj.optString("name"),
+                address = obj.optString("address"),
+                port = obj.optInt("port", 443),
+                uuid = obj.optString("uuid"),
+                protocol = obj.optString("protocol", "vless"),
+                flow = obj.optString("flow"),
+                encryption = obj.optString("encryption", "none"),
+                transport = obj.optString("transport", "tcp"),
+                security = obj.optString("security", "none"),
+                sni = obj.optString("sni"),
+                pbk = obj.optString("pbk"),
+                sid = obj.optString("sid"),
+                fp = obj.optString("fp", "chrome"),
+                path = obj.optString("path"),
+                host = obj.optString("host"),
+                serviceName = obj.optString("serviceName"),
+                obfs = obj.optString("obfs", ""),
+                obfsPassword = obj.optString("obfsPassword", ""),
+                allowInsecure = obj.optBoolean("allowInsecure", false),
+                alterId = obj.optInt("alterId", 0),
+                rawUri = obj.optString("rawUri"),
+                isChain = obj.optBoolean("isChain", false),
+                chainMode = obj.optString("chainMode", ""),
+                chainHop1ConfigJson = obj.optString("chainHop1ConfigJson", ""),
+                chainWarpConfigText = obj.optString("chainWarpConfigText", ""),
+                desyncStrategyId = obj.optString("desyncStrategyId", "")
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun saveConfigs(context: Context, configs: List<VlessConfig>) {
+        synchronized(cacheLock) {
+            cachedConfigs = configs.toList()
+        }
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val jsonArray = JSONArray()
         for (cfg in configs) {

@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
 import androidx.core.content.edit
+import io.github.dovecoteescapee.byedpi.warp.loader.WarpLoaderManager
+import io.github.dovecoteescapee.byedpi.warp.loader.WarpLoaderVersion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,9 +18,38 @@ object WarpConfigManager {
     private const val KEY_CONFIG = "saved_warp_config"
     private const val KEY_WARP_MODE = "pref_warp_mode" // "masque" or "awg"
     private const val KEY_MASQUE_ENDPOINT = "pref_masque_endpoint"
+    private const val KEY_JUNK_PRESET_INDEX = "pref_warp_junk_preset_index"
+    private const val KEY_JUNK_MIGRATED_16_40_70 = "pref_warp_junk_migrated_16_40_70"
+
+    data class WarpJunkPreset(
+        val id: String,
+        val name: String,
+        val jc: Int,
+        val jmin: Int,
+        val jmax: Int,
+        val description: String
+    )
+
+    val JUNK_PRESETS: List<WarpJunkPreset> = listOf(
+        WarpJunkPreset("default_16_40_70", "Стандарт", 16, 40, 70, "Рекомендуемый по умолчанию"),
+        WarpJunkPreset("light_6_10_50", "Лёгкий", 6, 10, 50, "Первый запасной при проблемах с WARP"),
+        WarpJunkPreset("classic_4_40_70", "Классика AWG", 4, 40, 70, "Классические параметры AmneziaWG"),
+        WarpJunkPreset("minimal_3_10_50", "Минимальный", 3, 10, 50, "Для строгих мобильных операторов"),
+        WarpJunkPreset("balanced_8_50_220", "Средний", 8, 50, 220, "Сбалансированный профиль"),
+        WarpJunkPreset("heavy_12_50_1000", "Усиленный", 12, 50, 1000, "Крупные мусорные пакеты"),
+        WarpJunkPreset("wide_5_50_500", "Универсальный", 5, 50, 500, "Широкий разброс размеров"),
+        WarpJunkPreset("dense_20_40_100", "Плотный", 20, 40, 100, "Повышенное число пакетов"),
+        WarpJunkPreset("compact_10_20_80", "Компактный", 10, 20, 80, "Короткие пакеты, среднее число"),
+        WarpJunkPreset("quiet_2_15_45", "Тихий", 2, 15, 45, "Минимум мусора (если режут флуд)"),
+        WarpJunkPreset("aggressive_30_40_80", "Агрессивный", 30, 40, 80, "Высокая плотность перед хэндшейком"),
+        WarpJunkPreset("isp_7_100_300", "Домашний", 7, 100, 300, "Для домашних провайдеров"),
+        WarpJunkPreset("strong_15_80_250", "Тяжёлый", 15, 80, 250, "Усиленная маскировка"),
+        WarpJunkPreset("ultra_light_1_10_30", "Ультра-лёгкий", 1, 10, 30, "Один короткий пакет"),
+        WarpJunkPreset("storm_50_40_70", "Штурм", 50, 40, 70, "Максимум пакетов для жёсткого ТСПУ")
+    )
 
     // Канонический боевой конфиг AmneziaWG 3.1:
-    // - Полноценные заголовки AWG 3.1 (H1=1..H4=4, S1=0..S4=0, Jc=8, Jmin=50, Jmax=220)
+    // - Полноценные заголовки AWG 3.1 (H1=1..H4=4, S1=0..S4=0, Jc=16, Jmin=40, Jmax=70)
     // - Инициализационный вектор I1..I5 для обхода сигнатурных фильтров ТСПУ
     // - Незаблокированный порт 500 и стабильный Anycast IP
     const val DEFAULT_CONFIG = """[Interface]
@@ -30,9 +61,9 @@ S1 = 0
 S2 = 0
 S3 = 0
 S4 = 0
-Jc = 8
-Jmin = 50
-Jmax = 220
+Jc = 16
+Jmin = 40
+Jmax = 70
 H1 = 1
 H2 = 2
 H3 = 3
@@ -71,68 +102,115 @@ PersistentKeepalive = 25"""
     private val _isMasqueMode = MutableStateFlow(false)
     val isMasqueModeFlow: StateFlow<Boolean> = _isMasqueMode
 
+    private fun activePrefs(context: Context): SharedPreferences =
+        WarpLoaderManager.getActivePrefs(context)
+
+    fun getActiveLoader(context: Context): WarpLoaderVersion =
+        WarpLoaderManager.getActiveLoader(context)
+
+    fun switchLoader(context: Context, version: WarpLoaderVersion) {
+        WarpLoaderManager.setActiveLoader(context, version)
+        reloadForActiveLoader(context)
+    }
+
     fun init(context: Context) {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        WarpLoaderManager.init(context)
+        reloadForActiveLoader(context)
+    }
+
+    fun reloadForActiveLoader(context: Context) {
+        val loader = WarpLoaderManager.getActiveLoader(context)
+        val prefs = activePrefs(context)
+        val defaultForLoader = loader.defaultConfig
         val saved = prefs.getString(KEY_CONFIG, null)
-        // Если конфиг отсутствует, содержит старые неработающие ключи или не содержит параметров AWG 3.1
-        if (saved.isNullOrBlank() || saved.contains("Wli/uh1ka24") || saved.contains("8HRm8YSHu+jcewZJA6+SN4o5mF+yRteV7NDQTfEiUiw=") || !saved.contains("H1 = 1") || !saved.contains("I1 =")) {
-            _currentConfig.value = DEFAULT_CONFIG
-            prefs.edit { putString(KEY_CONFIG, DEFAULT_CONFIG) }
-            Log.i(TAG, "Установлен проверенный профиль AmneziaWG 3.1")
+
+        // Фикс бага #1: не сбрасываем валидный пользовательский/локально сгенерированный конфиг без I1/H1
+        val hasValidPrivateKey = !saved.isNullOrBlank() && extractPrivateKey(saved).length >= 32
+        val hasDeadLegacyKey = saved != null && (
+            saved.contains("Wli/uh1ka24") ||
+            saved.contains("8HRm8YSHu+jcewZJA6+SN4o5mF+yRteV7NDQTfEiUiw=")
+        )
+        if (!hasValidPrivateKey || hasDeadLegacyKey) {
+            _currentConfig.value = defaultForLoader
+            prefs.edit { putString(KEY_CONFIG, defaultForLoader) }
+            Log.i(TAG, "Установлен профиль по умолчанию для загрузчика WARP v${loader.versionName}")
         } else {
-            // Авто-миграция с заблокированных и замедленных РКН эндпоинтов (2408, 854, 8854, 188.114.x)
-            if (saved.contains(":2408") || saved.contains("188.114.98.8") || saved.contains(":854") || saved.contains(":8854") || saved.contains("engage.cloudflareclient.com:500")) {
+            val nonNullSaved = saved!!
+            if (loader == WarpLoaderVersion.V1_7_3 &&
+                (nonNullSaved.contains("188.114.98.8") || nonNullSaved.contains("engage.cloudflareclient.com:500"))
+            ) {
                 val upgraded = WarpEndpointOptimizer.optimizeConfigString(
-                    saved,
+                    nonNullSaved,
                     WarpEndpointOptimizer.BEST_DEFAULT_ENDPOINT
                 )
                 _currentConfig.value = upgraded
                 prefs.edit { putString(KEY_CONFIG, upgraded) }
                 Log.i(TAG, "Автоматически обновлен сервер WARP на надежный IP Anycast")
             } else {
-                _currentConfig.value = saved
+                _currentConfig.value = nonNullSaved
             }
         }
 
-        // По умолчанию надежный боевой AmneziaWG 3.1 (GoBackend) с обходом ТСПУ
-        val isMasque = prefs.getBoolean(KEY_WARP_MODE, false)
+        // Одноразовая миграция Jc=16/40-70 только для загрузчика 1.7.3 (у старых загрузчиков свои параметры!)
+        if (loader.capabilities.supportsJunkPresets && !prefs.getBoolean(KEY_JUNK_MIGRATED_16_40_70, false)) {
+            val migrated = applyJunkParamsToConfig(_currentConfig.value, 16, 40, 70)
+            _currentConfig.value = migrated
+            prefs.edit {
+                putString(KEY_CONFIG, migrated)
+                putInt(KEY_JUNK_PRESET_INDEX, 0)
+                putBoolean(KEY_JUNK_MIGRATED_16_40_70, true)
+            }
+            Log.i(TAG, "Миграция WARP v${loader.versionName}: Jc=16, Jmin=40, Jmax=70")
+        }
+
+        ensureCurrentInHistory(context)
+
+        val isMasque = if (loader.capabilities.supportsMasque) {
+            prefs.getBoolean(KEY_WARP_MODE, false)
+        } else {
+            false
+        }
         _isMasqueMode.value = isMasque
     }
 
     fun isMasqueMode(context: Context): Boolean {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean(KEY_WARP_MODE, false)
+        val loader = WarpLoaderManager.getActiveLoader(context)
+        if (!loader.capabilities.supportsMasque) return false
+        return activePrefs(context).getBoolean(KEY_WARP_MODE, false)
     }
 
     fun isAutoFailoverEnabled(context: Context): Boolean {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean("pref_auto_failover", false)
+        val loader = WarpLoaderManager.getActiveLoader(context)
+        if (!loader.capabilities.supportsAutoFailoverToggle) {
+            return loader.capabilities.hardcodedFailover
+        }
+        return activePrefs(context).getBoolean("pref_auto_failover", false)
     }
 
     fun setAutoFailoverEnabled(context: Context, enabled: Boolean) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
+        activePrefs(context).edit {
             putBoolean("pref_auto_failover", enabled)
         }
     }
 
     fun isAutoGen24hEnabled(context: Context): Boolean {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean("pref_auto_gen_24h", true)
+        val loader = WarpLoaderManager.getActiveLoader(context)
+        if (!loader.capabilities.supportsAutoGen24h) return false
+        return activePrefs(context).getBoolean("pref_auto_gen_24h", true)
     }
 
     fun setAutoGen24hEnabled(context: Context, enabled: Boolean) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
+        activePrefs(context).edit {
             putBoolean("pref_auto_gen_24h", enabled)
         }
     }
 
     fun getLastAutoGenTime(context: Context): Long {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getLong("pref_last_auto_gen_ms", 0L)
+        return activePrefs(context).getLong("pref_last_auto_gen_ms", 0L)
     }
 
     fun setLastAutoGenTime(context: Context, timeMs: Long) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
+        activePrefs(context).edit {
             putLong("pref_last_auto_gen_ms", timeMs)
         }
     }
@@ -144,27 +222,101 @@ PersistentKeepalive = 25"""
     )
 
     fun addWarpToHistory(context: Context, config: String, source: String) {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val prefs = activePrefs(context)
+        val trimmed = config.trim()
+        val privKey = extractPrivateKey(trimmed)
         val arr = try {
             org.json.JSONArray(prefs.getString("pref_warp_history", "[]") ?: "[]")
         } catch (_: Exception) {
             org.json.JSONArray()
         }
         val obj = org.json.JSONObject().apply {
-            put("config", config)
+            put("config", trimmed)
             put("ts", System.currentTimeMillis())
             put("source", source)
         }
         val newArr = org.json.JSONArray()
         newArr.put(obj)
-        for (i in 0 until minOf(arr.length(), 29)) {
-            newArr.put(arr.get(i))
+        var addedCount = 0
+        for (i in 0 until arr.length()) {
+            if (addedCount >= 29) break
+            val existing = arr.optJSONObject(i) ?: continue
+            val existingConf = existing.optString("config", "")
+            val existingKey = extractPrivateKey(existingConf)
+            val isDup = (privKey.isNotBlank() && existingKey == privKey) || existingConf.trim() == trimmed
+            if (!isDup) {
+                newArr.put(existing)
+                addedCount++
+            }
         }
         prefs.edit { putString("pref_warp_history", newArr.toString()) }
     }
 
+    fun ensureCurrentInHistory(context: Context) {
+        val current = _currentConfig.value.trim()
+        if (current.isBlank()) return
+        val history = getWarpHistory(context)
+        val curKey = extractPrivateKey(current)
+        val alreadyExists = history.any { entry ->
+            val entryKey = extractPrivateKey(entry.config)
+            (curKey.isNotBlank() && entryKey == curKey) || entry.config.trim() == current
+        }
+        if (!alreadyExists) {
+            addWarpToHistory(context, current, "По умолчанию")
+        }
+    }
+
+    fun updateHistoryEntry(context: Context, index: Int, newConfig: String) {
+        val prefs = activePrefs(context)
+        val arr = try {
+            org.json.JSONArray(prefs.getString("pref_warp_history", "[]") ?: "[]")
+        } catch (_: Exception) {
+            return
+        }
+        if (index < 0 || index >= arr.length()) return
+        val oldObj = arr.optJSONObject(index) ?: return
+        val oldConf = oldObj.optString("config", "")
+        val oldKey = extractPrivateKey(oldConf)
+        val curConf = _currentConfig.value
+        val curKey = extractPrivateKey(curConf)
+        val wasActive = (oldKey.isNotBlank() && oldKey == curKey) || oldConf.trim() == curConf.trim()
+
+        val trimmed = newConfig.trim()
+        val updatedObj = org.json.JSONObject().apply {
+            put("config", trimmed)
+            put("ts", System.currentTimeMillis())
+            put("source", oldObj.optString("source", "Вручную"))
+        }
+        arr.put(index, updatedObj)
+        prefs.edit { putString("pref_warp_history", arr.toString()) }
+        if (wasActive) {
+            saveConfig(context, trimmed)
+        }
+    }
+
+    private fun updateHistoryConfigByPrivateKey(context: Context, privKey: String, newConfig: String) {
+        if (privKey.isBlank()) return
+        val prefs = activePrefs(context)
+        val arr = try {
+            org.json.JSONArray(prefs.getString("pref_warp_history", "[]") ?: "[]")
+        } catch (_: Exception) {
+            return
+        }
+        var changed = false
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            if (extractPrivateKey(o.optString("config", "")) == privKey) {
+                o.put("config", newConfig.trim())
+                changed = true
+            }
+        }
+        if (changed) {
+            prefs.edit { putString("pref_warp_history", arr.toString()) }
+        }
+    }
+
     fun getWarpHistory(context: Context): List<SavedWarpEntry> {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val prefs = activePrefs(context)
         val arr = try {
             org.json.JSONArray(prefs.getString("pref_warp_history", "[]") ?: "[]")
         } catch (_: Exception) {
@@ -185,38 +337,55 @@ PersistentKeepalive = 25"""
     }
 
     fun deleteWarpFromHistory(context: Context, index: Int) {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val prefs = activePrefs(context)
         val arr = try {
             org.json.JSONArray(prefs.getString("pref_warp_history", "[]") ?: "[]")
         } catch (_: Exception) {
             return
         }
         if (index < 0 || index >= arr.length()) return
+        val deletedObj = arr.optJSONObject(index)
+        val deletedConf = deletedObj?.optString("config", "").orEmpty()
+        val deletedKey = extractPrivateKey(deletedConf)
+        val curConf = _currentConfig.value
+        val curKey = extractPrivateKey(curConf)
+        val wasActive = (deletedKey.isNotBlank() && deletedKey == curKey) || deletedConf.trim() == curConf.trim()
+
         val newArr = org.json.JSONArray()
         for (i in 0 until arr.length()) {
             if (i != index) newArr.put(arr.get(i))
         }
         prefs.edit().putString("pref_warp_history", newArr.toString()).apply()
+
+        // Фикс бага #7: если удалили активный туннель, переключаемся на следующий доступный
+        if (wasActive) {
+            val nextConf = if (newArr.length() > 0) {
+                newArr.optJSONObject(0)?.optString("config", "")?.takeIf { it.isNotBlank() }
+            } else {
+                null
+            } ?: WarpLoaderManager.getActiveLoader(context).defaultConfig
+            saveConfig(context, nextConf)
+        }
     }
 
     fun setMasqueMode(context: Context, enabled: Boolean) {
-        _isMasqueMode.value = enabled
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit { putBoolean(KEY_WARP_MODE, enabled) }
+        val loader = WarpLoaderManager.getActiveLoader(context)
+        val effective = if (loader.capabilities.supportsMasque) enabled else false
+        _isMasqueMode.value = effective
+        activePrefs(context).edit { putBoolean(KEY_WARP_MODE, effective) }
     }
 
     fun getMasqueEndpoint(context: Context): String {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return activePrefs(context)
             .getString(KEY_MASQUE_ENDPOINT, DEFAULT_MASQUE_ENDPOINT) ?: DEFAULT_MASQUE_ENDPOINT
     }
 
     fun setMasqueEndpoint(context: Context, endpoint: String) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit { putString(KEY_MASQUE_ENDPOINT, endpoint.trim()) }
+        activePrefs(context).edit { putString(KEY_MASQUE_ENDPOINT, endpoint.trim()) }
     }
 
     fun saveMasqueProfile(context: Context, profile: WarpGenerator.WarpMasqueProfile) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
+        activePrefs(context).edit {
             putString(KEY_MASQUE_PRIVKEY, profile.privKey)
             putString(KEY_MASQUE_PUBKEY, profile.peerPub)
             putString(KEY_MASQUE_IPV4, profile.clientIpv4)
@@ -230,7 +399,7 @@ PersistentKeepalive = 25"""
     }
 
     fun getMasqueConfig(context: Context): WarpMasqueClient.MasqueConfig {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val prefs = activePrefs(context)
         val savedPriv = prefs.getString(KEY_MASQUE_PRIVKEY, null)?.trim().orEmpty()
         val privKey = if (savedPriv.length > 80) savedPriv else ""
         val savedPub = prefs.getString(KEY_MASQUE_PUBKEY, null)?.trim().orEmpty()
@@ -247,7 +416,7 @@ PersistentKeepalive = 25"""
         val parts = endpoint.split(":")
         val host = parts[0].ifBlank { "162.159.198.2" }
         val parsedPort = if (parts.size > 1) parts[1].toIntOrNull() ?: 443 else 443
-        val port = if (parsedPort != 443) 443 else parsedPort
+        val port = if (parsedPort in 1..65535) parsedPort else 443
 
         return WarpMasqueClient.MasqueConfig(
             privateKey = privKey,
@@ -264,13 +433,91 @@ PersistentKeepalive = 25"""
     fun saveConfig(context: Context, newConfig: String) {
         val trimmed = newConfig.trim()
         _currentConfig.value = trimmed
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.edit { putString(KEY_CONFIG, trimmed) }
+        activePrefs(context).edit { putString(KEY_CONFIG, trimmed) }
     }
 
     fun extractEndpoint(config: String): String {
         val match = Regex("""(?m)^\s*Endpoint\s*=\s*(.+)$""").find(config)
         return match?.groupValues?.get(1)?.trim() ?: WarpEndpointOptimizer.BEST_DEFAULT_ENDPOINT
+    }
+
+    fun extractPrivateKey(config: String): String {
+        val match = Regex("""(?m)^\s*PrivateKey\s*=\s*(.+)$""").find(config)
+        return match?.groupValues?.get(1)?.trim().orEmpty()
+    }
+
+    fun extractJunkParams(config: String): Triple<Int, Int, Int> {
+        val jc = Regex("""(?m)^\s*Jc\s*=\s*(\d+)""").find(config)?.groupValues?.get(1)?.toIntOrNull() ?: 16
+        val jmin = Regex("""(?m)^\s*Jmin\s*=\s*(\d+)""").find(config)?.groupValues?.get(1)?.toIntOrNull() ?: 40
+        val jmax = Regex("""(?m)^\s*Jmax\s*=\s*(\d+)""").find(config)?.groupValues?.get(1)?.toIntOrNull() ?: 70
+        return Triple(jc, jmin, jmax)
+    }
+
+    fun applyJunkParamsToConfig(config: String, jc: Int, jmin: Int, jmax: Int): String {
+        var result = config
+        val jcRegex = Regex("""(?m)^\s*Jc\s*=.*$""")
+        val jminRegex = Regex("""(?m)^\s*Jmin\s*=.*$""")
+        val jmaxRegex = Regex("""(?m)^\s*Jmax\s*=.*$""")
+
+        val missingLines = mutableListOf<String>()
+        if (jcRegex.containsMatchIn(result)) {
+            result = jcRegex.replace(result, "Jc = $jc")
+        } else {
+            missingLines.add("Jc = $jc")
+        }
+        if (jminRegex.containsMatchIn(result)) {
+            result = jminRegex.replace(result, "Jmin = $jmin")
+        } else {
+            missingLines.add("Jmin = $jmin")
+        }
+        if (jmaxRegex.containsMatchIn(result)) {
+            result = jmaxRegex.replace(result, "Jmax = $jmax")
+        } else {
+            missingLines.add("Jmax = $jmax")
+        }
+
+        if (missingLines.isNotEmpty()) {
+            val insertBlock = missingLines.joinToString("\n")
+            val mtuRegex = Regex("""(?m)^(\s*MTU\s*=.*)$""")
+            result = if (mtuRegex.containsMatchIn(result)) {
+                mtuRegex.replaceFirst(result, "$1\n$insertBlock")
+            } else {
+                Regex("""(?m)^(\s*\[Interface\]\s*)$""").replaceFirst(result, "$1\n$insertBlock")
+            }
+        }
+        return result.trim()
+    }
+
+    fun getCurrentJunkPresetIndex(context: Context): Int {
+        val (jc, jmin, jmax) = extractJunkParams(_currentConfig.value)
+        val matched = JUNK_PRESETS.indexOfFirst { it.jc == jc && it.jmin == jmin && it.jmax == jmax }
+        if (matched >= 0) return matched
+        return activePrefs(context)
+            .getInt(KEY_JUNK_PRESET_INDEX, 0)
+            .coerceIn(0, JUNK_PRESETS.lastIndex)
+    }
+
+    fun getCurrentJunkPreset(context: Context): WarpJunkPreset? {
+        val (jc, jmin, jmax) = extractJunkParams(_currentConfig.value)
+        return JUNK_PRESETS.firstOrNull { it.jc == jc && it.jmin == jmin && it.jmax == jmax }
+    }
+
+    fun applyJunkPreset(context: Context, index: Int): WarpJunkPreset {
+        val safeIdx = ((index % JUNK_PRESETS.size) + JUNK_PRESETS.size) % JUNK_PRESETS.size
+        val preset = JUNK_PRESETS[safeIdx]
+        val current = _currentConfig.value
+        val updated = applyJunkParamsToConfig(current, preset.jc, preset.jmin, preset.jmax)
+        saveConfig(context, updated)
+        activePrefs(context).edit { putInt(KEY_JUNK_PRESET_INDEX, safeIdx) }
+        updateHistoryConfigByPrivateKey(context, extractPrivateKey(updated), updated)
+        Log.i(TAG, "Применён пресет WARP #$safeIdx '${preset.name}': Jc=${preset.jc}, Jmin=${preset.jmin}, Jmax=${preset.jmax}")
+        return preset
+    }
+
+    fun cycleNextJunkPreset(context: Context): Pair<Int, WarpJunkPreset> {
+        val nextIdx = (getCurrentJunkPresetIndex(context) + 1) % JUNK_PRESETS.size
+        val preset = applyJunkPreset(context, nextIdx)
+        return nextIdx to preset
     }
 
     /**
@@ -281,6 +528,7 @@ PersistentKeepalive = 25"""
         val current = _currentConfig.value
         val optimized = WarpEndpointOptimizer.optimizeConfigString(current, bestEndpoint)
         saveConfig(context, optimized)
+        updateHistoryConfigByPrivateKey(context, extractPrivateKey(optimized), optimized)
         Log.i(TAG, "WARP endpoint optimized to $bestEndpoint (ping: ${ping}ms)")
         bestEndpoint to ping
     }

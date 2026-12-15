@@ -13,7 +13,7 @@
         android:layout_height="wrap_content"
         android:background="?attr/colorSurface"
         app:elevation="0dp"
-        app:liftOnScroll="true">
+        app:liftOnScroll="false">
 
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
@@ -21,9 +21,8 @@
             android:layout_height="?attr/actionBarSize"
             app:title="ByeDPI Россия"
             app:titleTextAppearance="@style/TextAppearance.Material3.TitleLarge"
-            app:subtitle="Центр управления защитой v1.6.5"
-            app:subtitleTextAppearance="@style/TextAppearance.Material3.BodySmall"
-            app:menu="@menu/menu_main" />
+            app:subtitle="1.7.3"
+            app:subtitleTextAppearance="@style/TextAppearance.Material3.BodySmall" />
     </com.google.android.material.appbar.AppBarLayout>
 
     <androidx.core.widget.NestedScrollView
@@ -39,52 +38,49 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingHorizontal="16dp"
+            android:paddingHorizontal="20dp"
             android:paddingTop="8dp"
-            android:paddingBottom="48dp">
+            android:paddingBottom="96dp">
 
             <io.github.dovecoteescapee.byedpi.views.GarlandView
                 android:id="@+id/garland_top"
                 android:layout_width="match_parent"
-                android:layout_height="34dp"
+                android:layout_height="32dp"
                 android:layout_marginBottom="4dp"
                 android:visibility="gone" />
 
-            <!-- 1. НОВЫЙ ФЛАГМАНСКИЙ HERO CARD 1.6.5 (ЦЕНТР УПРАВЛЕНИЯ) -->
+            <!-- 1. ЧИСТЫЙ HERO-ЦЕНТР (MATERIAL 3 EXPRESSIVE) -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/m3_hero_card"
                 style="@style/Widget.Material3.CardView.Filled"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                app:cardCornerRadius="36dp"
-                app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
-                app:cardElevation="3dp"
-                app:strokeWidth="1.5dp"
-                app:strokeColor="?attr/colorOutlineVariant">
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="20dp"
+                app:cardBackgroundColor="@android:color/transparent"
+                app:cardCornerRadius="0dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="0dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
                     android:gravity="center_horizontal"
-                    android:paddingHorizontal="24dp"
-                    android:paddingVertical="26dp">
+                    android:orientation="vertical"
+                    android:paddingVertical="12dp">
 
-                    <!-- Интерактивный пульсирующий щит статуса -->
+                    <!-- Крупная тактильная кнопка подключения (M3 Expressive squircle -> circle) -->
                     <com.google.android.material.card.MaterialCardView
                         android:id="@+id/m3_status_circle"
                         style="@style/Widget.Material3.CardView.Filled"
-                        android:layout_width="112dp"
-                        android:layout_height="112dp"
-                        app:cardCornerRadius="56dp"
-                        app:cardBackgroundColor="?attr/colorSurfaceContainerHighest"
-                        app:cardElevation="6dp"
-                        app:strokeWidth="3dp"
-                        app:strokeColor="?attr/colorOutlineVariant"
+                        android:layout_width="144dp"
+                        android:layout_height="144dp"
                         android:clickable="true"
                         android:focusable="true"
-                        android:layout_marginBottom="14dp">
+                        app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+                        app:cardCornerRadius="38dp"
+                        app:cardElevation="0dp"
+                        app:strokeWidth="0dp">
 
                         <FrameLayout
                             android:layout_width="match_parent"
@@ -96,379 +92,234 @@
                                 android:layout_height="52dp"
                                 android:layout_gravity="center"
                                 android:src="@drawable/ic_shield_off_24"
-                                app:tint="?attr/colorOutline"
+                                app:tint="?attr/colorOnSurface"
                                 tools:ignore="ContentDescription" />
+
+                            <com.google.android.material.loadingindicator.LoadingIndicator
+                                android:id="@+id/m3_hero_loading_indicator"
+                                android:layout_width="56dp"
+                                android:layout_height="56dp"
+                                android:layout_gravity="center"
+                                android:visibility="gone"
+                                app:indicatorColor="?attr/colorPrimary" />
                         </FrameLayout>
                     </com.google.android.material.card.MaterialCardView>
 
-                    <!-- Бейдж состояния -->
+                    <!-- Скрытый бейдж для совместимости -->
                     <com.google.android.material.card.MaterialCardView
                         android:id="@+id/m3_status_badge"
-                        style="@style/Widget.Material3.CardView.Filled"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        app:cardCornerRadius="50dp"
-                        app:cardBackgroundColor="?attr/colorSurfaceContainer"
-                        app:strokeWidth="1dp"
-                        app:strokeColor="?attr/colorOutlineVariant"
-                        android:layout_marginBottom="8dp">
-
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        android:visibility="gone">
                         <TextView
                             android:id="@+id/m3_status_badge_text"
                             android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:paddingHorizontal="16dp"
-                            android:paddingVertical="5dp"
-                            android:text="@string/m3_status_badge_all_disabled"
-                            android:textSize="12sp"
-                            android:textStyle="bold"
-                            android:letterSpacing="0.02"
-                            android:textColor="?attr/colorOutline" />
+                            android:layout_height="wrap_content" />
                     </com.google.android.material.card.MaterialCardView>
 
                     <TextView
                         android:id="@+id/m3_status_title"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="@string/m3_status_unprotected"
-                        android:textSize="24sp"
+                        android:layout_marginTop="20dp"
                         android:fontFamily="sans-serif-medium"
-                        android:textStyle="bold"
                         android:letterSpacing="-0.02"
-                        android:textColor="?attr/colorOnSurface" />
+                        android:text="@string/m3_status_unprotected"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="24sp"
+                        android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/m3_status_subtitle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="@string/m3_status_subtitle_tap_shield"
-                        android:textSize="13sp"
-                        android:textColor="?attr/colorOutline"
-                        android:layout_marginTop="2dp" />
+                        android:layout_marginTop="4dp"
+                        android:text="WARP • загрузчик 1.7.3"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="13sp" />
 
-                    <!-- Кнопка отключить все службы -->
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/m3_btn_disconnect_all"
-                        style="@style/Widget.Material3.Button.TonalButton"
+                    <!-- Спокойная телеметрия в одну строку без коробок -->
+                    <LinearLayout
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:minHeight="42dp"
-                        android:text="@string/m3_btn_disconnect_all"
-                        android:textSize="13sp"
-                        android:textStyle="bold"
-                        app:cornerRadius="24dp"
-                        app:icon="@drawable/ic_close"
-                        app:iconSize="16dp"
                         android:layout_marginTop="14dp"
-                        android:visibility="gone"
-                        tools:visibility="visible" />
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
 
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
+                        <TextView
+                            android:id="@+id/auto_tool_ping"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="-- ms"
+                            android:textColor="?attr/colorOnSurfaceVariant"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
 
-            <!-- 2. ЖИВАЯ ТЕЛЕМЕТРИЯ (REALTIME MONITOR: PING + SPEED DOWN + SPEED UP) -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:layout_marginBottom="16dp">
-
-                <!-- ПИНГ (Честный RTT) -->
-                <com.google.android.material.card.MaterialCardView
-                    style="@style/Widget.Material3.CardView.Filled"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:layout_marginEnd="6dp"
-                    app:cardCornerRadius="20dp"
-                    app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
-                    app:cardElevation="1dp"
-                    app:strokeWidth="1dp"
-                    app:strokeColor="?attr/colorOutlineVariant">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:gravity="center"
-                        android:paddingVertical="12dp"
-                        android:paddingHorizontal="6dp">
+                        <io.github.dovecoteescapee.byedpi.views.SignalBarsView
+                            android:id="@+id/m3_signal_bars"
+                            android:layout_width="16dp"
+                            android:layout_height="12dp"
+                            android:layout_marginStart="5dp" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="@string/m3_stat_ping"
-                            android:textSize="10sp"
-                            android:textStyle="bold"
-                            android:letterSpacing="0.05"
-                            android:textColor="?attr/colorOutline" />
-
-                        <LinearLayout
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
-
-                            <TextView
-                                android:id="@+id/auto_tool_ping"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="-- ms"
-                                android:textColor="?attr/colorPrimary"
-                                android:textSize="16sp"
-                                android:textStyle="bold" />
-
-                            <io.github.dovecoteescapee.byedpi.views.SignalBarsView
-                                android:id="@+id/m3_signal_bars"
-                                android:layout_width="18dp"
-                                android:layout_height="14dp"
-                                android:layout_marginStart="6dp" />
-                        </LinearLayout>
-                    </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
-
-                <!-- ВХОДЯЩАЯ СКОРОСТЬ -->
-                <com.google.android.material.card.MaterialCardView
-                    style="@style/Widget.Material3.CardView.Filled"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:layout_marginHorizontal="6dp"
-                    app:cardCornerRadius="20dp"
-                    app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
-                    app:cardElevation="1dp"
-                    app:strokeWidth="1dp"
-                    app:strokeColor="?attr/colorOutlineVariant">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:gravity="center"
-                        android:paddingVertical="12dp"
-                        android:paddingHorizontal="6dp">
+                            android:layout_marginHorizontal="8dp"
+                            android:text="·"
+                            android:textColor="?attr/colorOutline"
+                            android:textSize="12sp" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="@string/m3_stat_download"
-                            android:textSize="10sp"
-                            android:textStyle="bold"
-                            android:letterSpacing="0.05"
-                            android:textColor="?attr/colorOutline" />
+                            android:text="↓ "
+                            android:textColor="?attr/colorOnSurfaceVariant"
+                            android:textSize="12sp" />
 
                         <TextView
                             android:id="@+id/tv_speed_down"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="0.0 KB/s"
-                            android:textSize="15sp"
-                            android:textStyle="bold"
-                            android:textColor="?attr/colorOnSurface"
-                            android:layout_marginTop="2dp" />
-                    </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
-
-                <!-- ИСХОДЯЩАЯ СКОРОСТЬ -->
-                <com.google.android.material.card.MaterialCardView
-                    style="@style/Widget.Material3.CardView.Filled"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:layout_marginStart="6dp"
-                    app:cardCornerRadius="20dp"
-                    app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
-                    app:cardElevation="1dp"
-                    app:strokeWidth="1dp"
-                    app:strokeColor="?attr/colorOutlineVariant">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:gravity="center"
-                        android:paddingVertical="12dp"
-                        android:paddingHorizontal="6dp">
+                            android:textColor="?attr/colorOnSurfaceVariant"
+                            android:textSize="12sp" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="@string/m3_stat_upload"
-                            android:textSize="10sp"
-                            android:textStyle="bold"
-                            android:letterSpacing="0.05"
-                            android:textColor="?attr/colorOutline" />
+                            android:layout_marginHorizontal="8dp"
+                            android:text="·"
+                            android:textColor="?attr/colorOutline"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="↑ "
+                            android:textColor="?attr/colorOnSurfaceVariant"
+                            android:textSize="12sp" />
 
                         <TextView
                             android:id="@+id/tv_speed_up"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="0.0 KB/s"
-                            android:textSize="15sp"
-                            android:textStyle="bold"
-                            android:textColor="?attr/colorOnSurface"
-                            android:layout_marginTop="2dp" />
+                            android:textColor="?attr/colorOnSurfaceVariant"
+                            android:textSize="12sp" />
                     </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
-            </LinearLayout>
 
-            <!-- Скрытые элементы для 100% совместимости вызовов -->
-            <View android:id="@+id/m3_mode_toggle_group" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
-            <View android:id="@+id/btn_mode_auto" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
-            <View android:id="@+id/btn_mode_advanced" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
-            <View android:id="@+id/container_auto_mode" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
-            <View android:id="@+id/auto_btn_main_toggle" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
-            <View android:id="@+id/auto_toggle_icon" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
-            <View android:id="@+id/auto_toggle_text" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
-            <View android:id="@+id/auto_card_tool_selector" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
-            <View android:id="@+id/auto_tool_selected_name" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
-            <View android:id="@+id/auto_btn_advanced_settings" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
-            <View android:id="@+id/btn_switch_to_auto_mode" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/m3_btn_disconnect_all"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:minHeight="40dp"
+                        android:text="@string/m3_btn_disconnect_all"
+                        android:textAllCaps="false"
+                        android:textSize="13sp"
+                        android:visibility="gone"
+                        app:cornerRadius="20dp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
 
-            <!-- 3. СЕКЦИЯ СЛУЖБ ОБХОДА (ЕДИНЫЙ ЧИСТЫЙ СПИСОК В СТИЛЕ MATERIAL 3) -->
-            <LinearLayout
-                android:id="@+id/container_advanced_services"
+            <!-- 2. СЕГМЕНТНЫЙ ПЕРЕКЛЮЧАТЕЛЬ РЕЖИМОВ (BYEDPI | WARP | VLESS | TG) -->
+            <com.google.android.material.button.MaterialButtonToggleGroup
+                android:id="@+id/m3_home_mode_group"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical">
+                android:layout_marginBottom="14dp"
+                app:checkedButton="@id/seg_mode_warp"
+                app:selectionRequired="true"
+                app:singleSelection="true">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/m3_section_modules"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    android:textColor="?attr/colorPrimary"
-                    android:letterSpacing="0.06"
-                    android:layout_marginStart="4dp"
-                    android:layout_marginBottom="10dp" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/seg_mode_byedpi"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingHorizontal="4dp"
+                    android:text="ByeDPI"
+                    android:textAllCaps="false"
+                    android:textSize="12sp" />
 
-                <!-- МОДУЛЬ 1: BYEDPI (DPI DESYNC) -->
-                <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/m3_card_byedpi"
-                    style="@style/Widget.Material3.CardView.Elevated"
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/seg_mode_warp"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingHorizontal="4dp"
+                    android:text="WARP"
+                    android:textAllCaps="false"
+                    android:textSize="12sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/seg_mode_vless"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingHorizontal="4dp"
+                    android:text="VLESS"
+                    android:textAllCaps="false"
+                    android:textSize="12sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/seg_mode_tg"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingHorizontal="4dp"
+                    android:text="TG"
+                    android:textAllCaps="false"
+                    android:textSize="12sp" />
+            </com.google.android.material.button.MaterialButtonToggleGroup>
+
+            <!-- 3. ПЛОСКАЯ КОНТЕКСТНАЯ КАРТОЧКА РЕЖИМА (БЕЗ КАРТОЧЕК-В-КАРТОЧКАХ И БЕЗ ПРОКСИ-ШЛЮЗА) -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/m3_context_card"
+                style="@style/Widget.Material3.CardView.Filled"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+                app:cardCornerRadius="24dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="0dp">
+
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="12dp"
-                    app:cardCornerRadius="26dp"
-                    app:cardElevation="2dp"
-                    app:strokeWidth="1dp"
-                    app:strokeColor="?attr/colorOutlineVariant">
+                    android:orientation="vertical">
 
+                    <!-- КОНТЕКСТ: WARP -->
                     <LinearLayout
+                        android:id="@+id/panel_mode_warp"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:paddingHorizontal="18dp"
-                        android:paddingVertical="16dp">
-
-                        <com.google.android.material.card.MaterialCardView
-                            android:id="@+id/m3_icon_box_byedpi"
-                            style="@style/Widget.Material3.CardView.Filled"
-                            android:layout_width="48dp"
-                            android:layout_height="48dp"
-                            app:cardCornerRadius="16dp"
-                            app:cardBackgroundColor="?attr/colorSurfaceVariant"
-                            app:cardElevation="0dp"
-                            android:layout_marginEnd="14dp">
-
-                            <ImageView
-                                android:id="@+id/m3_icon_byedpi"
-                                android:layout_width="26dp"
-                                android:layout_height="26dp"
-                                android:layout_gravity="center"
-                                android:src="@drawable/ic_bolt_24"
-                                app:tint="?attr/colorPrimary"
-                                tools:ignore="ContentDescription" />
-                        </com.google.android.material.card.MaterialCardView>
+                        android:orientation="vertical">
 
                         <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/m3_byedpi_title"
-                                android:textSize="16sp"
-                                android:textStyle="bold"
-                                android:textColor="?attr/colorOnSurface" />
-
-                            <TextView
-                                android:id="@+id/m3_sub_byedpi"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/m3_byedpi_sub_default"
-                                android:textSize="12sp"
-                                android:textColor="?attr/colorOutline"
-                                android:layout_marginTop="2dp" />
-                        </LinearLayout>
-
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/m3_switch_byedpi"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp" />
-
-                        <ProgressBar
-                            android:id="@+id/m3_progress_byedpi"
-                            android:layout_width="28dp"
-                            android:layout_height="28dp"
-                            android:layout_marginStart="12dp"
-                            android:indeterminate="true"
-                            android:visibility="gone" />
-
-                    </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
-
-                <!-- МОДУЛЬ 2: AMNEZIAWG 3.1 WARP -->
-                <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/m3_card_warp"
-                    style="@style/Widget.Material3.CardView.Elevated"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="12dp"
-                    app:cardCornerRadius="26dp"
-                    app:cardElevation="2dp"
-                    app:strokeWidth="1dp"
-                    app:strokeColor="?attr/colorOutlineVariant">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:paddingHorizontal="18dp"
-                        android:paddingVertical="16dp">
-
-                        <LinearLayout
+                            android:id="@+id/row_home_warp_loader"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:background="?attr/selectableItemBackground"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:gravity="center_vertical">
-
-                            <com.google.android.material.card.MaterialCardView
-                                android:id="@+id/m3_icon_box_warp"
-                                style="@style/Widget.Material3.CardView.Filled"
-                                android:layout_width="48dp"
-                                android:layout_height="48dp"
-                                app:cardCornerRadius="16dp"
-                                app:cardBackgroundColor="?attr/colorSurfaceVariant"
-                                app:cardElevation="0dp"
-                                android:layout_marginEnd="14dp">
-
-                                <ImageView
-                                    android:id="@+id/m3_icon_warp"
-                                    android:layout_width="26dp"
-                                    android:layout_height="26dp"
-                                    android:layout_gravity="center"
-                                    android:src="@drawable/ic_lock_24"
-                                    app:tint="?attr/colorPrimary"
-                                    tools:ignore="ContentDescription" />
-                            </com.google.android.material.card.MaterialCardView>
+                            android:paddingHorizontal="18dp"
+                            android:paddingVertical="14dp">
 
                             <LinearLayout
                                 android:layout_width="0dp"
@@ -479,310 +330,206 @@
                                 <TextView
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:text="@string/m3_warp_title"
-                                    android:textSize="16sp"
-                                    android:textStyle="bold"
-                                    android:textColor="?attr/colorOnSurface" />
+                                    android:text="Загрузчик WARP"
+                                    android:textColor="?attr/colorOnSurfaceVariant"
+                                    android:textSize="12sp" />
 
                                 <TextView
-                                    android:id="@+id/m3_sub_warp"
+                                    android:id="@+id/tv_home_warp_loader_val"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:text="@string/m3_warp_sub_default"
-                                    android:textSize="12sp"
-                                    android:textColor="?attr/colorOutline"
-                                    android:layout_marginTop="2dp" />
+                                    android:layout_marginTop="2dp"
+                                    android:text="v1.7.3 — Текущий"
+                                    android:textColor="?attr/colorOnSurface"
+                                    android:textSize="14sp"
+                                    android:textStyle="bold" />
                             </LinearLayout>
 
-                            <com.google.android.material.materialswitch.MaterialSwitch
-                                android:id="@+id/m3_switch_warp"
+                            <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginStart="8dp" />
-
-                            <ProgressBar
-                                android:id="@+id/m3_progress_warp"
-                                android:layout_width="28dp"
-                                android:layout_height="28dp"
-                                android:layout_marginStart="12dp"
-                                android:indeterminate="true"
-                                android:visibility="gone" />
-
-                            <io.github.dovecoteescapee.byedpi.views.WifiConnectingView
-                                android:id="@+id/m3_wifi_warp"
-                                android:layout_width="28dp"
-                                android:layout_height="28dp"
-                                android:layout_marginStart="12dp"
-                                android:visibility="gone" />
+                                android:text="›"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                android:textSize="20sp" />
                         </LinearLayout>
 
-                        <!-- Переключатель протокола: MASQUE (HTTP/3) vs AWG 3.1 -->
-                        <com.google.android.material.button.MaterialButtonToggleGroup
-                            android:id="@+id/m3_warp_protocol_group"
+                        <View
                             android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            app:singleSelection="true"
-                            app:selectionRequired="true">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/m3_btn_warp_mode_masque"
-                                style="?attr/materialButtonOutlinedStyle"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1.2"
-                                android:minHeight="36dp"
-                                android:text="@string/m3_warp_proto_masque"
-                                android:textSize="11sp"
-                                android:textStyle="bold"
-                                app:cornerRadius="12dp" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/m3_btn_warp_mode_awg"
-                                style="?attr/materialButtonOutlinedStyle"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:minHeight="36dp"
-                                android:text="@string/m3_warp_proto_awg"
-                                android:textSize="11sp"
-                                app:cornerRadius="12dp" />
-                        </com.google.android.material.button.MaterialButtonToggleGroup>
-
-                        <!-- Кнопки быстрого управления WARP 3.1 -->
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal"
-                            android:layout_marginTop="12dp">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/m3_btn_warp_ping"
-                                style="@style/Widget.Material3.Button.TonalButton"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:minHeight="38dp"
-                                android:text="@string/m3_warp_btn_select_node"
-                                android:textSize="12sp"
-                                app:cornerRadius="14dp"
-                                android:layout_marginEnd="4dp" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/m3_btn_warp_dns"
-                                style="@style/Widget.Material3.Button.TonalButton"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:minHeight="38dp"
-                                android:text="@string/m3_warp_btn_dns"
-                                android:textSize="12sp"
-                                app:cornerRadius="14dp"
-                                android:layout_marginHorizontal="4dp" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/m3_btn_warp_tg_fix"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1.2"
-                                android:minHeight="38dp"
-                                android:text="@string/m3_warp_btn_tg_fix"
-                                android:textSize="12sp"
-                                app:cornerRadius="14dp"
-                                android:layout_marginStart="4dp" />
-
-                            <!-- Скрытые старые кнопки для совместимости -->
-                            <View android:id="@+id/m3_btn_warp_gen" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
-                            <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/m3_switch_warp_autoreconnect" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
-                            <View android:id="@+id/m3_btn_warp_optimize" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
-                            <View android:id="@+id/m3_btn_run_doctor" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
-                            <View android:id="@+id/m3_switch_warp_reconnect" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
-                            <View android:id="@+id/m3_switch_warp_tspu" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
-                        </LinearLayout>
-
-                    </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
-
-                <!-- МОДУЛЬ 2.5: ПРОКСИ-ШЛЮЗ -->
-                <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/m3_card_proxy_gateway"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="12dp"
-                    android:visibility="gone"
-                    app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-                    app:cardCornerRadius="24dp"
-                    app:cardElevation="0dp"
-                    app:strokeColor="?attr/colorOutlineVariant"
-                    app:strokeWidth="1dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:padding="16dp">
+                            android:layout_height="1dp"
+                            android:background="?attr/colorOutlineVariant" />
 
                         <LinearLayout
+                            android:id="@+id/row_home_warp_config"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:background="?attr/selectableItemBackground"
+                            android:clickable="true"
+                            android:focusable="true"
                             android:gravity="center_vertical"
-                            android:orientation="horizontal">
-
-                            <TextView
-                                android:layout_width="38dp"
-                                android:layout_height="38dp"
-                                android:background="@drawable/bg_nav_pill_active"
-                                android:gravity="center"
-                                android:text="🌐"
-                                android:textSize="18sp" />
+                            android:orientation="horizontal"
+                            android:paddingHorizontal="18dp"
+                            android:paddingVertical="14dp">
 
                             <LinearLayout
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:orientation="vertical"
-                                android:paddingHorizontal="12dp">
+                                android:orientation="vertical">
 
                                 <TextView
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:text="Прокси-шлюз"
-                                    android:textColor="?attr/colorOnSurface"
-                                    android:textSize="16sp"
-                                    android:textStyle="bold" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="Прямой туннель через SOCKS5-шлюз"
+                                    android:text="Конфиг"
                                     android:textColor="?attr/colorOnSurfaceVariant"
                                     android:textSize="12sp" />
+
+                                <TextView
+                                    android:id="@+id/tv_home_warp_config_val"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="2dp"
+                                    android:text="162.159.192.1:500"
+                                    android:textColor="?attr/colorOnSurface"
+                                    android:textSize="14sp"
+                                    android:textStyle="bold" />
                             </LinearLayout>
 
-                            <com.google.android.material.materialswitch.MaterialSwitch
-                                android:id="@+id/m3_switch_proxy_gateway"
+                            <TextView
                                 android:layout_width="wrap_content"
-                                android:layout_height="wrap_content" />
+                                android:layout_height="wrap_content"
+                                android:text="›"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                android:textSize="20sp" />
                         </LinearLayout>
 
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="1dp"
+                            android:background="?attr/colorOutlineVariant" />
+
+                        <!-- Протокол WARP: AWG 3.1 / MASQUE -->
                         <LinearLayout
-                            android:id="@+id/m3_proxy_gateway_panel"
+                            android:id="@+id/row_home_warp_protocol"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:background="@drawable/bg_nav_pill_active"
-                            android:gravity="center_horizontal"
                             android:orientation="vertical"
-                            android:paddingHorizontal="10dp"
-                            android:paddingVertical="12dp"
-                            android:visibility="gone">
+                            android:paddingHorizontal="16dp"
+                            android:paddingVertical="12dp">
 
                             <LinearLayout
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:gravity="center"
+                                android:layout_marginBottom="8dp"
+                                android:gravity="center_vertical"
                                 android:orientation="horizontal">
 
-                                <LinearLayout
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:gravity="center"
-                                    android:orientation="vertical">
-                                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="📱" android:textSize="20sp" />
-                                    <TextView android:id="@+id/gw_lbl_device" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Устр." android:textSize="10sp" android:textColor="#00E676" />
-                                </LinearLayout>
-
-                                <io.github.dovecoteescapee.byedpi.views.ChainProgressView
-                                    android:id="@+id/gw_chain_1"
+                                <TextView
                                     android:layout_width="0dp"
-                                    android:layout_height="20dp"
+                                    android:layout_height="wrap_content"
                                     android:layout_weight="1"
-                                    android:layout_marginBottom="10dp" />
+                                    android:text="Протокол"
+                                    android:textColor="?attr/colorOnSurfaceVariant"
+                                    android:textSize="12sp" />
 
-                                <LinearLayout
+                                <TextView
+                                    android:id="@+id/tv_home_warp_proto_note"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:gravity="center"
-                                    android:orientation="vertical">
-                                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="🌐" android:textSize="20sp" />
-                                    <TextView android:id="@+id/gw_lbl_proxy" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Шлюз" android:textSize="10sp" android:textColor="#78909C" />
-                                </LinearLayout>
-
-                                <io.github.dovecoteescapee.byedpi.views.ChainProgressView
-                                    android:id="@+id/gw_chain_2"
-                                    android:layout_width="0dp"
-                                    android:layout_height="20dp"
-                                    android:layout_weight="1"
-                                    android:layout_marginBottom="10dp" />
-
-                                <LinearLayout
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:gravity="center"
-                                    android:orientation="vertical">
-                                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="🌍" android:textSize="20sp" />
-                                    <TextView android:id="@+id/gw_lbl_net" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Инет" android:textSize="10sp" android:textColor="#78909C" />
-                                </LinearLayout>
+                                    android:textColor="?attr/colorOnSurfaceVariant"
+                                    android:textSize="11sp"
+                                    android:visibility="gone" />
                             </LinearLayout>
 
+                            <com.google.android.material.button.MaterialButtonToggleGroup
+                                android:id="@+id/home_warp_protocol_group"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                app:checkedButton="@id/btn_home_warp_proto_awg"
+                                app:selectionRequired="true"
+                                app:singleSelection="true">
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btn_home_warp_proto_awg"
+                                    style="?attr/materialButtonOutlinedStyle"
+                                    android:layout_width="0dp"
+                                    android:layout_height="38dp"
+                                    android:layout_weight="1"
+                                    android:insetTop="0dp"
+                                    android:insetBottom="0dp"
+                                    android:paddingHorizontal="8dp"
+                                    android:text="AWG 3.1"
+                                    android:textAllCaps="false"
+                                    android:textSize="12sp" />
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btn_home_warp_proto_masque"
+                                    style="?attr/materialButtonOutlinedStyle"
+                                    android:layout_width="0dp"
+                                    android:layout_height="38dp"
+                                    android:layout_weight="1"
+                                    android:insetTop="0dp"
+                                    android:insetBottom="0dp"
+                                    android:paddingHorizontal="8dp"
+                                    android:text="MASQUE"
+                                    android:textAllCaps="false"
+                                    android:textSize="12sp" />
+                            </com.google.android.material.button.MaterialButtonToggleGroup>
+                        </LinearLayout>
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="1dp"
+                            android:background="?attr/colorOutlineVariant" />
+
+                        <LinearLayout
+                            android:id="@+id/row_home_warp_preset_box"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:padding="14dp">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btn_home_warp_preset"
+                                style="@style/Widget.Material3.Button.TonalButton"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:minHeight="44dp"
+                                android:text="Не работает WARP? Нажми сюда!"
+                                android:textAllCaps="false"
+                                android:textSize="13sp"
+                                app:cornerRadius="16dp" />
+
                             <TextView
-                                android:id="@+id/gw_tv_status"
+                                android:id="@+id/tv_home_warp_preset_val"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="6dp"
                                 android:gravity="center"
-                                android:text="Поиск рабочего прокси-шлюза..."
-                                android:textColor="?attr/colorOnSurface"
+                                android:text="Jc 16 · Jmin 40 · Jmax 70"
+                                android:textColor="?attr/colorOnSurfaceVariant"
                                 android:textSize="12sp" />
                         </LinearLayout>
                     </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
 
-                <!-- МОДУЛЬ 3: VLESS / REALITY / HYSTERIA 2 / SING-BOX & XRAY -->
-                <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/m3_card_vless"
-                    style="@style/Widget.Material3.CardView.Elevated"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="12dp"
-                    app:cardCornerRadius="26dp"
-                    app:cardElevation="2dp"
-                    app:strokeWidth="1dp"
-                    app:strokeColor="?attr/colorOutlineVariant">
-
+                    <!-- КОНТЕКСТ: BYEDPI -->
                     <LinearLayout
+                        android:id="@+id/panel_mode_byedpi"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:paddingHorizontal="18dp"
-                        android:paddingVertical="16dp">
+                        android:visibility="gone">
 
                         <LinearLayout
+                            android:id="@+id/row_home_byedpi_strategy"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:background="?attr/selectableItemBackground"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:gravity="center_vertical">
-
-                            <com.google.android.material.card.MaterialCardView
-                                android:id="@+id/m3_icon_box_vless"
-                                style="@style/Widget.Material3.CardView.Filled"
-                                android:layout_width="48dp"
-                                android:layout_height="48dp"
-                                app:cardCornerRadius="16dp"
-                                app:cardBackgroundColor="?attr/colorSurfaceVariant"
-                                app:cardElevation="0dp"
-                                android:layout_marginEnd="14dp">
-
-                                <ImageView
-                                    android:id="@+id/m3_icon_vless"
-                                    android:layout_width="26dp"
-                                    android:layout_height="26dp"
-                                    android:layout_gravity="center"
-                                    android:src="@drawable/ic_bolt_24"
-                                    app:tint="?attr/colorPrimary"
-                                    tools:ignore="ContentDescription" />
-                            </com.google.android.material.card.MaterialCardView>
+                            android:paddingHorizontal="18dp"
+                            android:paddingVertical="14dp">
 
                             <LinearLayout
                                 android:layout_width="0dp"
@@ -793,372 +540,445 @@
                                 <TextView
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:text="@string/m3_vless_title"
-                                    android:textSize="16sp"
-                                    android:textStyle="bold"
-                                    android:textColor="?attr/colorOnSurface" />
+                                    android:text="Стратегия"
+                                    android:textColor="?attr/colorOnSurfaceVariant"
+                                    android:textSize="12sp" />
 
                                 <TextView
-                                    android:id="@+id/m3_sub_vless"
+                                    android:id="@+id/tv_home_byedpi_strategy_val"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:text="@string/m3_vless_sub_default"
-                                    android:textSize="12sp"
-                                    android:textColor="?attr/colorOutline"
-                                    android:layout_marginTop="2dp" />
+                                    android:layout_marginTop="2dp"
+                                    android:text="Универсальная"
+                                    android:textColor="?attr/colorOnSurface"
+                                    android:textSize="14sp"
+                                    android:textStyle="bold" />
                             </LinearLayout>
 
-                            <com.google.android.material.materialswitch.MaterialSwitch
-                                android:id="@+id/m3_switch_vless"
+                            <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginStart="8dp" />
-
-                            <ProgressBar
-                                android:id="@+id/m3_progress_vless"
-                                android:layout_width="28dp"
-                                android:layout_height="28dp"
-                                android:layout_marginStart="12dp"
-                                android:indeterminate="true"
-                                android:visibility="gone" />
+                                android:text="›"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                android:textSize="20sp" />
                         </LinearLayout>
 
-                        <!-- Кнопка перехода к списку серверов и подписок -->
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/m3_btn_vless_servers"
-                            style="@style/Widget.Material3.Button.TonalButton"
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="1dp"
+                            android:background="?attr/colorOutlineVariant" />
+
+                        <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:minHeight="40dp"
-                            android:text="@string/m3_vless_btn_servers"
-                            android:textSize="13sp"
-                            android:textStyle="bold"
-                            app:cornerRadius="14dp"
-                            android:layout_marginTop="12dp" />
+                            android:padding="14dp">
 
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btn_home_byedpi_auto"
+                                style="@style/Widget.Material3.Button.TonalButton"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:minHeight="44dp"
+                                android:text="Конструктор и подбор стратегии"
+                                android:textAllCaps="false"
+                                android:textSize="13sp"
+                                app:cornerRadius="16dp" />
+                        </LinearLayout>
                     </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
 
-                <!-- МОДУЛЬ 4: TELEGRAM PROXY (WS-PROXY) -->
-                <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/m3_card_tg"
-                    style="@style/Widget.Material3.CardView.Elevated"
+                    <!-- КОНТЕКСТ: VLESS -->
+                    <LinearLayout
+                        android:id="@+id/panel_mode_vless"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <LinearLayout
+                            android:id="@+id/row_home_vless_server"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:background="?attr/selectableItemBackground"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingHorizontal="18dp"
+                            android:paddingVertical="14dp">
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="Сервер VLESS"
+                                    android:textColor="?attr/colorOnSurfaceVariant"
+                                    android:textSize="12sp" />
+
+                                <TextView
+                                    android:id="@+id/tv_home_vless_server_val"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="2dp"
+                                    android:text="Не выбран"
+                                    android:textColor="?attr/colorOnSurface"
+                                    android:textSize="14sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="›"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                android:textSize="20sp" />
+                        </LinearLayout>
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="1dp"
+                            android:background="?attr/colorOutlineVariant" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:padding="14dp">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btn_home_vless_open"
+                                style="@style/Widget.Material3.Button.TonalButton"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:minHeight="44dp"
+                                android:text="Открыть список серверов"
+                                android:textAllCaps="false"
+                                android:textSize="13sp"
+                                app:cornerRadius="16dp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- КОНТЕКСТ: TG PROXY -->
+                    <LinearLayout
+                        android:id="@+id/panel_mode_tg"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:paddingHorizontal="18dp"
+                            android:paddingVertical="14dp">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="MTProto Turbo"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                android:textSize="12sp" />
+
+                            <TextView
+                                android:id="@+id/tv_home_tg_status"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="127.0.0.1:1443"
+                                android:textColor="?attr/colorOnSurface"
+                                android:textSize="14sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="1dp"
+                            android:background="?attr/colorOutlineVariant" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:padding="14dp">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btn_home_tg_open"
+                                style="@style/Widget.Material3.Button.TonalButton"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:minHeight="44dp"
+                                android:text="Подключить в Telegram"
+                                android:textAllCaps="false"
+                                android:textSize="13sp"
+                                app:cornerRadius="16dp" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- 4. ВСТРОЕННАЯ ПРОВЕРКА СКОРОСТИ (MATERIAL 3 EXPRESSIVE) -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/m3_card_speedtest"
+                style="@style/Widget.Material3.CardView.Filled"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+                app:cardCornerRadius="24dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="0dp">
+
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="16dp"
-                    app:cardCornerRadius="26dp"
-                    app:cardElevation="2dp"
-                    app:strokeWidth="1dp"
-                    app:strokeColor="?attr/colorOutlineVariant">
+                    android:orientation="vertical">
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
                         android:gravity="center_vertical"
+                        android:orientation="horizontal"
                         android:paddingHorizontal="18dp"
-                        android:paddingVertical="16dp">
-
-                        <com.google.android.material.card.MaterialCardView
-                            android:id="@+id/m3_icon_box_tg"
-                            style="@style/Widget.Material3.CardView.Filled"
-                            android:layout_width="48dp"
-                            android:layout_height="48dp"
-                            app:cardCornerRadius="16dp"
-                            app:cardBackgroundColor="?attr/colorSurfaceVariant"
-                            app:cardElevation="0dp"
-                            android:layout_marginEnd="14dp">
-
-                            <ImageView
-                                android:id="@+id/m3_icon_tg"
-                                android:layout_width="26dp"
-                                android:layout_height="26dp"
-                                android:layout_gravity="center"
-                                android:src="@drawable/ic_telegram_24"
-                                app:tint="?attr/colorPrimary"
-                                tools:ignore="ContentDescription" />
-                        </com.google.android.material.card.MaterialCardView>
+                        android:paddingTop="14dp"
+                        android:paddingBottom="12dp">
 
                         <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:orientation="vertical">
+                            android:orientation="vertical"
+                            android:paddingEnd="12dp">
 
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="@string/m3_tg_title"
-                                android:textSize="16sp"
-                                android:textStyle="bold"
-                                android:textColor="?attr/colorOnSurface" />
+                                android:text="Проверка скорости"
+                                android:textColor="?attr/colorOnSurface"
+                                android:textSize="14sp"
+                                android:textStyle="bold" />
 
                             <TextView
-                                android:id="@+id/m3_sub_tg"
+                                android:id="@+id/tv_speedtest_status"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="@string/m3_tg_sub_default"
-                                android:textSize="12sp"
-                                android:textColor="?attr/colorOutline"
-                                android:layout_marginTop="2dp" />
+                                android:layout_marginTop="2dp"
+                                android:text="Пинг, скачивание и отдача"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                android:textSize="12sp" />
                         </LinearLayout>
 
                         <com.google.android.material.button.MaterialButton
-                            android:id="@+id/m3_btn_tg_open"
+                            android:id="@+id/btn_home_speedtest"
                             style="@style/Widget.Material3.Button.TonalButton"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="88dp"
                             android:minHeight="38dp"
-                            android:text="@string/m3_tg_btn_open"
-                            android:textSize="12sp"
-                            app:cornerRadius="14dp"
-                            android:visibility="gone"
-                            tools:visibility="visible"
-                            android:layout_marginEnd="8dp" />
-
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/m3_switch_tg"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content" />
-
-                        <ProgressBar
-                            android:id="@+id/m3_progress_tg"
-                            android:layout_width="28dp"
-                            android:layout_height="28dp"
-                            android:layout_marginStart="8dp"
-                            android:indeterminate="true"
-                            android:visibility="gone" />
-
+                            android:paddingHorizontal="16dp"
+                            android:text="Тест"
+                            android:textAllCaps="false"
+                            android:textSize="13sp"
+                            app:cornerRadius="19dp" />
                     </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
 
-                <!-- Скрытые старые элементы Core/Doctor для совместимости кода -->
-                <View android:id="@+id/m3_card_pipeline" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
-                <View android:id="@+id/m3_sub_pipeline" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
-                <View android:id="@+id/m3_btn_pipeline_info" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
-                <View android:id="@+id/doctor_card_status" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
-                <View android:id="@+id/tv_doctor_headline" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
-                <View android:id="@+id/tv_doctor_summary" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
-                <View android:id="@+id/btn_doctor_details" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
+                    <com.google.android.material.progressindicator.LinearProgressIndicator
+                        android:id="@+id/progress_home_speedtest"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginHorizontal="18dp"
+                        android:layout_marginBottom="10dp"
+                        android:max="100"
+                        android:visibility="gone"
+                        app:trackCornerRadius="8dp"
+                        app:trackThickness="6dp" />
 
-                <!-- 4. КАРТОЧКА РАСШИРЕННЫХ НАСТРОЕК И КОНСТРУКТОРА -->
-                <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/m3_card_advanced"
-                    style="@style/Widget.Material3.CardView.Outlined"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="12dp"
-                    android:clickable="true"
-                    android:focusable="true"
-                    app:cardCornerRadius="24dp"
-                    app:strokeColor="?attr/colorOutlineVariant">
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:background="?attr/colorOutlineVariant" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:baselineAligned="false"
                         android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:paddingHorizontal="18dp"
-                        android:paddingVertical="16dp">
-
-                        <com.google.android.material.card.MaterialCardView
-                            style="@style/Widget.Material3.CardView.Filled"
-                            android:layout_width="44dp"
-                            android:layout_height="44dp"
-                            app:cardCornerRadius="14dp"
-                            app:cardBackgroundColor="?attr/colorSurfaceVariant"
-                            app:cardElevation="0dp"
-                            android:layout_marginEnd="14dp">
-
-                            <ImageView
-                                android:layout_width="22dp"
-                                android:layout_height="22dp"
-                                android:layout_gravity="center"
-                                android:src="@drawable/ic_tune_24"
-                                app:tint="?attr/colorPrimary"
-                                tools:ignore="ContentDescription" />
-                        </com.google.android.material.card.MaterialCardView>
+                        android:paddingHorizontal="10dp"
+                        android:paddingVertical="12dp">
 
                         <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:gravity="center_horizontal"
                             android:orientation="vertical">
 
                             <TextView
+                                android:id="@+id/tv_speedtest_ping"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="@string/m3_settings_card_title"
+                                android:text="—"
+                                android:textColor="?attr/colorOnSurface"
                                 android:textSize="15sp"
-                                android:textStyle="bold"
-                                android:textColor="?attr/colorOnSurface" />
+                                android:textStyle="bold" />
 
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="@string/m3_settings_card_sub"
-                                android:textSize="12sp"
-                                android:textColor="?attr/colorOutline"
-                                android:layout_marginTop="2dp" />
+                                android:layout_marginTop="2dp"
+                                android:text="Пинг"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                android:textSize="11sp" />
                         </LinearLayout>
-
-                        <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:src="@drawable/ic_expand_more_24"
-                            android:rotation="270"
-                            app:tint="?attr/colorOutline"
-                            android:layout_marginStart="8dp"
-                            tools:ignore="ContentDescription" />
-
-                    </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
-
-                <!-- 5. КАРТОЧКА РАЗДЕЛЬНОГО ТУННЕЛИРОВАНИЯ (SPLIT TUNNEL 2.0) -->
-                <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/m3_card_split_tunnel"
-                    style="@style/Widget.Material3.CardView.Outlined"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="16dp"
-                    android:clickable="true"
-                    android:focusable="true"
-                    app:cardCornerRadius="24dp"
-                    app:strokeColor="?attr/colorOutlineVariant">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:paddingHorizontal="18dp"
-                        android:paddingVertical="16dp">
-
-                        <com.google.android.material.card.MaterialCardView
-                            style="@style/Widget.Material3.CardView.Filled"
-                            android:layout_width="44dp"
-                            android:layout_height="44dp"
-                            app:cardCornerRadius="14dp"
-                            app:cardBackgroundColor="?attr/colorSurfaceVariant"
-                            app:cardElevation="0dp"
-                            android:layout_marginEnd="14dp">
-
-                            <ImageView
-                                android:layout_width="22dp"
-                                android:layout_height="22dp"
-                                android:layout_gravity="center"
-                                android:src="@drawable/ic_tune_24"
-                                app:tint="?attr/colorPrimary"
-                                tools:ignore="ContentDescription" />
-                        </com.google.android.material.card.MaterialCardView>
 
                         <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:gravity="center_horizontal"
                             android:orientation="vertical">
 
                             <TextView
+                                android:id="@+id/tv_speedtest_down"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="@string/m3_split_card_title"
+                                android:text="—"
+                                android:textColor="?attr/colorOnSurface"
                                 android:textSize="15sp"
-                                android:textStyle="bold"
-                                android:textColor="?attr/colorOnSurface" />
+                                android:textStyle="bold" />
 
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="@string/m3_split_card_sub"
-                                android:textSize="12sp"
-                                android:textColor="?attr/colorOutline"
-                                android:layout_marginTop="2dp" />
+                                android:layout_marginTop="2dp"
+                                android:text="↓ Скачивание"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                android:textSize="11sp" />
                         </LinearLayout>
-
-                        <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:src="@drawable/ic_expand_more_24"
-                            android:rotation="270"
-                            app:tint="?attr/colorOutline"
-                            android:layout_marginStart="8dp"
-                            tools:ignore="ContentDescription" />
-
-                    </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
-
-                <!-- 6. БАННЕР ОФИЦИАЛЬНОГО TELEGRAM-КАНАЛА -->
-                <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/m3_card_tg_channel"
-                    style="@style/Widget.Material3.CardView.Filled"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="16dp"
-                    app:cardCornerRadius="26dp"
-                    app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
-                    app:cardElevation="0dp"
-                    app:strokeWidth="1dp"
-                    app:strokeColor="?attr/colorOutlineVariant">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:paddingHorizontal="20dp"
-                        android:paddingVertical="16dp">
-
-                        <ImageView
-                            android:layout_width="36dp"
-                            android:layout_height="36dp"
-                            android:src="@drawable/ic_telegram_24"
-                            app:tint="?attr/colorPrimary"
-                            android:layout_marginEnd="16dp"
-                            tools:ignore="ContentDescription" />
 
                         <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:gravity="center_horizontal"
                             android:orientation="vertical">
 
                             <TextView
+                                android:id="@+id/tv_speedtest_up"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="@string/m3_channel_card_title"
+                                android:text="—"
+                                android:textColor="?attr/colorOnSurface"
                                 android:textSize="15sp"
-                                android:textStyle="bold"
-                                android:textColor="?attr/colorOnSurface" />
+                                android:textStyle="bold" />
 
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="t.me/Byedpirussia"
-                                android:textSize="12sp"
-                                android:textColor="?attr/colorPrimary"
-                                android:layout_marginTop="2dp" />
+                                android:layout_marginTop="2dp"
+                                android:text="↑ Отдача"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                android:textSize="11sp" />
                         </LinearLayout>
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/m3_btn_tg_channel"
-                            style="@style/Widget.Material3.Button.TonalButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:minHeight="40dp"
-                            android:text="@string/m3_channel_btn_go"
-                            android:textSize="12sp"
-                            android:textStyle="bold"
-                            app:cornerRadius="14dp" />
-
                     </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
 
+            <!-- Скрытые совместимые view (ViewBinding совместимость, на экране не отображаются) -->
+            <LinearLayout
+                android:id="@+id/container_advanced_services"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <View android:id="@+id/m3_mode_toggle_group" android:layout_width="0dp" android:layout_height="0dp" />
+                <View android:id="@+id/btn_mode_auto" android:layout_width="0dp" android:layout_height="0dp" />
+                <View android:id="@+id/btn_mode_advanced" android:layout_width="0dp" android:layout_height="0dp" />
+                <View android:id="@+id/container_auto_mode" android:layout_width="0dp" android:layout_height="0dp" />
+                <View android:id="@+id/auto_btn_main_toggle" android:layout_width="0dp" android:layout_height="0dp" />
+                <View android:id="@+id/auto_toggle_icon" android:layout_width="0dp" android:layout_height="0dp" />
+                <View android:id="@+id/auto_toggle_text" android:layout_width="0dp" android:layout_height="0dp" />
+                <View android:id="@+id/auto_card_tool_selector" android:layout_width="0dp" android:layout_height="0dp" />
+                <View android:id="@+id/auto_tool_selected_name" android:layout_width="0dp" android:layout_height="0dp" />
+                <View android:id="@+id/auto_btn_advanced_settings" android:layout_width="0dp" android:layout_height="0dp" />
+                <View android:id="@+id/btn_switch_to_auto_mode" android:layout_width="0dp" android:layout_height="0dp" />
+                <View android:id="@+id/btn_doctor_details" android:layout_width="0dp" android:layout_height="0dp" />
+                <View android:id="@+id/doctor_card_status" android:layout_width="0dp" android:layout_height="0dp" />
+                <View android:id="@+id/m3_btn_pipeline_info" android:layout_width="0dp" android:layout_height="0dp" />
+                <View android:id="@+id/m3_btn_run_doctor" android:layout_width="0dp" android:layout_height="0dp" />
+                <View android:id="@+id/m3_sub_pipeline" android:layout_width="0dp" android:layout_height="0dp" />
+                <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/m3_switch_warp_autoreconnect" android:layout_width="0dp" android:layout_height="0dp" />
+                <View android:id="@+id/m3_switch_warp_reconnect" android:layout_width="0dp" android:layout_height="0dp" />
+                <View android:id="@+id/m3_switch_warp_tspu" android:layout_width="0dp" android:layout_height="0dp" />
+                <View android:id="@+id/tv_doctor_headline" android:layout_width="0dp" android:layout_height="0dp" />
+                <View android:id="@+id/tv_doctor_summary" android:layout_width="0dp" android:layout_height="0dp" />
+
+                <com.google.android.material.card.MaterialCardView android:id="@+id/m3_card_byedpi" android:layout_width="0dp" android:layout_height="0dp" />
+                <com.google.android.material.card.MaterialCardView android:id="@+id/m3_icon_box_byedpi" android:layout_width="0dp" android:layout_height="0dp" />
+                <ImageView android:id="@+id/m3_icon_byedpi" android:layout_width="0dp" android:layout_height="0dp" tools:ignore="ContentDescription" />
+                <TextView android:id="@+id/m3_sub_byedpi" android:layout_width="0dp" android:layout_height="0dp" />
+                <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/m3_switch_byedpi" android:layout_width="0dp" android:layout_height="0dp" />
+                <ProgressBar android:id="@+id/m3_progress_byedpi" android:layout_width="0dp" android:layout_height="0dp" />
+
+                <com.google.android.material.card.MaterialCardView android:id="@+id/m3_card_warp" android:layout_width="0dp" android:layout_height="0dp" />
+                <com.google.android.material.card.MaterialCardView android:id="@+id/m3_icon_box_warp" android:layout_width="0dp" android:layout_height="0dp" />
+                <ImageView android:id="@+id/m3_icon_warp" android:layout_width="0dp" android:layout_height="0dp" tools:ignore="ContentDescription" />
+                <TextView android:id="@+id/m3_sub_warp" android:layout_width="0dp" android:layout_height="0dp" />
+                <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/m3_switch_warp" android:layout_width="0dp" android:layout_height="0dp" />
+                <ProgressBar android:id="@+id/m3_progress_warp" android:layout_width="0dp" android:layout_height="0dp" />
+                <io.github.dovecoteescapee.byedpi.views.WifiConnectingView android:id="@+id/m3_wifi_warp" android:layout_width="0dp" android:layout_height="0dp" />
+
+                <com.google.android.material.button.MaterialButtonToggleGroup android:id="@+id/m3_warp_protocol_group" android:layout_width="0dp" android:layout_height="0dp">
+                    <com.google.android.material.button.MaterialButton android:id="@+id/m3_btn_warp_mode_awg" android:layout_width="0dp" android:layout_height="0dp" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/m3_btn_warp_mode_masque" android:layout_width="0dp" android:layout_height="0dp" />
+                </com.google.android.material.button.MaterialButtonToggleGroup>
+                <com.google.android.material.button.MaterialButton android:id="@+id/m3_btn_warp_gen" android:layout_width="0dp" android:layout_height="0dp" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/m3_btn_warp_dns" android:layout_width="0dp" android:layout_height="0dp" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/m3_btn_warp_not_working" android:layout_width="0dp" android:layout_height="0dp" />
+                <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/m3_btn_warp_optimize" android:layout_width="0dp" android:layout_height="0dp" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/m3_btn_warp_ping" android:layout_width="0dp" android:layout_height="0dp" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/m3_btn_warp_tg_fix" android:layout_width="0dp" android:layout_height="0dp" />
+
+                <com.google.android.material.card.MaterialCardView android:id="@+id/m3_card_proxy_gateway" android:layout_width="0dp" android:layout_height="0dp" />
+                <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/m3_switch_proxy_gateway" android:layout_width="0dp" android:layout_height="0dp" />
+                <LinearLayout android:id="@+id/m3_proxy_gateway_panel" android:layout_width="0dp" android:layout_height="0dp" android:orientation="vertical" />
+                <io.github.dovecoteescapee.byedpi.views.ChainProgressView android:id="@+id/gw_chain_1" android:layout_width="0dp" android:layout_height="0dp" />
+                <io.github.dovecoteescapee.byedpi.views.ChainProgressView android:id="@+id/gw_chain_2" android:layout_width="0dp" android:layout_height="0dp" />
+                <TextView android:id="@+id/gw_lbl_device" android:layout_width="0dp" android:layout_height="0dp" />
+                <TextView android:id="@+id/gw_lbl_net" android:layout_width="0dp" android:layout_height="0dp" />
+                <TextView android:id="@+id/gw_lbl_proxy" android:layout_width="0dp" android:layout_height="0dp" />
+                <TextView android:id="@+id/gw_tv_status" android:layout_width="0dp" android:layout_height="0dp" />
+
+                <com.google.android.material.card.MaterialCardView android:id="@+id/m3_card_vless" android:layout_width="0dp" android:layout_height="0dp" />
+                <com.google.android.material.card.MaterialCardView android:id="@+id/m3_icon_box_vless" android:layout_width="0dp" android:layout_height="0dp" />
+                <ImageView android:id="@+id/m3_icon_vless" android:layout_width="0dp" android:layout_height="0dp" tools:ignore="ContentDescription" />
+                <TextView android:id="@+id/m3_sub_vless" android:layout_width="0dp" android:layout_height="0dp" />
+                <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/m3_switch_vless" android:layout_width="0dp" android:layout_height="0dp" />
+                <ProgressBar android:id="@+id/m3_progress_vless" android:layout_width="0dp" android:layout_height="0dp" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/m3_btn_vless_servers" android:layout_width="0dp" android:layout_height="0dp" />
+
+                <com.google.android.material.card.MaterialCardView android:id="@+id/m3_card_tg" android:layout_width="0dp" android:layout_height="0dp" />
+                <com.google.android.material.card.MaterialCardView android:id="@+id/m3_icon_box_tg" android:layout_width="0dp" android:layout_height="0dp" />
+                <ImageView android:id="@+id/m3_icon_tg" android:layout_width="0dp" android:layout_height="0dp" tools:ignore="ContentDescription" />
+                <TextView android:id="@+id/m3_sub_tg" android:layout_width="0dp" android:layout_height="0dp" />
+                <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/m3_switch_tg" android:layout_width="0dp" android:layout_height="0dp" />
+                <ProgressBar android:id="@+id/m3_progress_tg" android:layout_width="0dp" android:layout_height="0dp" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/m3_btn_tg_open" android:layout_width="0dp" android:layout_height="0dp" />
+
+                <com.google.android.material.card.MaterialCardView android:id="@+id/m3_card_split_tunnel" android:layout_width="0dp" android:layout_height="0dp" />
+                <com.google.android.material.card.MaterialCardView android:id="@+id/m3_card_advanced" android:layout_width="0dp" android:layout_height="0dp" />
+                <com.google.android.material.card.MaterialCardView android:id="@+id/m3_card_tg_channel" android:layout_width="0dp" android:layout_height="0dp" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/m3_btn_tg_channel" android:layout_width="0dp" android:layout_height="0dp" />
             </LinearLayout>
-
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 
-    <!-- Камуфляжный экран (Мини-функционал: Калькулятор / Заметки / Часы) -->
+    <!-- Камуфляжный экран -->
     <FrameLayout
         android:id="@+id/camouflage_overlay"
         android:layout_width="match_parent"
@@ -1168,7 +988,7 @@
         android:focusable="true"
         android:visibility="gone" />
 
-    <!-- Плавающая нижняя панель как в Telegram (Material 3) -->
+    <!-- Плавающая нижняя панель -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/floating_bottom_nav"
         android:layout_width="wrap_content"

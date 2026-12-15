@@ -20,6 +20,7 @@ import io.github.dovecoteescapee.byedpi.activities.MainActivity
 import io.github.dovecoteescapee.byedpi.utility.isWarpAutoReconnectEnabled
 import io.github.dovecoteescapee.byedpi.utility.isWarpDnsForceOverride
 import io.github.dovecoteescapee.byedpi.utility.isGamingModeEnabled
+import io.github.dovecoteescapee.byedpi.warp.loader.WarpLoaderManager
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,6 +37,7 @@ class WarpVpnService : VpnService() {
     private var connectivityManager: ConnectivityManager? = null
     private var defaultNetworkCallback: ConnectivityManager.NetworkCallback? = null
     private var currentPhysicalNetworkHandle: Long? = null
+    private var lastPhysicalIsCellular: Boolean? = null
     private var isPhysicalNetworkLost = false
     private var reconnectJob: Job? = null
     private var watchdogJob: Job? = null
@@ -68,12 +70,12 @@ class WarpVpnService : VpnService() {
 
         fun isWarpIpv6Enabled(context: Context): Boolean {
             // По умолчанию выключено: предотвращает зависание Telegram и черный ход IPv6 в РФ
-            return context.getSharedPreferences("warp_config_prefs", Context.MODE_PRIVATE)
+            return WarpLoaderManager.getActivePrefs(context)
                 .getBoolean(PREF_WARP_IPV6_ENABLED, false)
         }
 
         fun setWarpIpv6Enabled(context: Context, enabled: Boolean) {
-            context.getSharedPreferences("warp_config_prefs", Context.MODE_PRIVATE)
+            WarpLoaderManager.getActivePrefs(context)
                 .edit()
                 .putBoolean(PREF_WARP_IPV6_ENABLED, enabled)
                 .apply()
@@ -81,15 +83,32 @@ class WarpVpnService : VpnService() {
 
         fun isWarpTgFixEnabled(context: Context): Boolean {
             // По умолчанию включено: гарантирует маршрутизацию подсетей Telegram DC
-            return context.getSharedPreferences("warp_config_prefs", Context.MODE_PRIVATE)
+            return WarpLoaderManager.getActivePrefs(context)
                 .getBoolean(PREF_WARP_TG_FIX_ENABLED, true)
         }
 
         fun setWarpTgFixEnabled(context: Context, enabled: Boolean) {
-            context.getSharedPreferences("warp_config_prefs", Context.MODE_PRIVATE)
+            WarpLoaderManager.getActivePrefs(context)
                 .edit()
                 .putBoolean(PREF_WARP_TG_FIX_ENABLED, enabled)
                 .apply()
+        }
+
+        suspend fun stopAndAwait(context: Context, timeoutMs: Long = 2500L) {
+            if (!_isRunning.value) return
+            stop(context)
+            val deadline = System.currentTimeMillis() + timeoutMs
+            while (_isRunning.value && System.currentTimeMillis() < deadline) {
+                delay(50)
+            }
+        }
+
+        suspend fun restartSafely(context: Context) {
+            if (_isRunning.value) {
+                stopAndAwait(context)
+                delay(120)
+                start(context)
+            }
         }
 
         fun start(context: Context) {
@@ -206,11 +225,47 @@ class WarpVpnService : VpnService() {
         }
     }
 
-    private fun registerNetworkCallbackIfNeeded() {
-        if (!isWarpAutoReconnectEnabled()) {
-            unregisterNetworkCallback()
-            return
+    private fun isActivePhysicalNetworkCellular(): Boolean {
+        val cm = connectivityManager ?: return false
+        return try {
+            val networks = cm.allNetworks
+            var hasWifi = false
+            var hasCellular = false
+            for (net in networks) {
+                val caps = cm.getNetworkCapabilities(net) ?: continue
+                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) continue
+                if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) continue
+                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+                ) {
+                    hasWifi = true
+                }
+                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
+                    hasCellular = true
+                }
+            }
+            hasCellular && !hasWifi
+        } catch (_: Exception) {
+            false
         }
+    }
+
+    private fun isAwgHandshakeHealthy(maxAgeSec: Long = 185L): Boolean {
+        val handle = tunnelHandle
+        if (handle < 0) return false
+        return try {
+            val uapi = GoBackend.awgGetConfig(handle)
+            val stats = AwgUapiFormatter.parseUapiStats(uapi)
+            if (stats.lastHandshakeSec <= 0L) return false
+            val nowSec = System.currentTimeMillis() / 1000L
+            val age = nowSec - stats.lastHandshakeSec
+            age <= maxAgeSec && stats.rxBytes > 0L
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun registerNetworkCallbackIfNeeded() {
         if (defaultNetworkCallback != null) return
 
         try {
@@ -226,8 +281,13 @@ class WarpVpnService : VpnService() {
 
                     val networkHandle = network.networkHandle
                     val prevHandle = currentPhysicalNetworkHandle
+                    val isCellular = caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
+                        !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                    val prevIsCellular = lastPhysicalIsCellular
+
                     currentPhysicalNetworkHandle = networkHandle
-                    Log.i(TAG, "Physical network onAvailable: $networkHandle (prev: $prevHandle, wasLost: $isPhysicalNetworkLost)")
+                    lastPhysicalIsCellular = isCellular
+                    Log.i(TAG, "Physical network onAvailable: $networkHandle (prev: $prevHandle, cellular=$isCellular, prevCellular=$prevIsCellular, wasLost: $isPhysicalNetworkLost)")
 
                     // Update underlying network for VPN
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
@@ -238,20 +298,26 @@ class WarpVpnService : VpnService() {
                         }
                     }
 
+                    protectCurrentSockets()
+
                     // Initial connection on service startup
                     if (prevHandle == null && !isPhysicalNetworkLost) {
-                        protectCurrentSockets()
                         return
                     }
 
-                    // If it is the exact same network and wasn't lost, do nothing!
-                    if (prevHandle == networkHandle && !isPhysicalNetworkLost) {
+                    val transportChanged = prevIsCellular != null && prevIsCellular != isCellular
+                    // If it is the exact same network and wasn't lost and transport didn't change, do nothing!
+                    if (prevHandle == networkHandle && !isPhysicalNetworkLost && !transportChanged) {
                         return
                     }
 
                     // Truly a new physical network (Wi-Fi <-> Cellular) OR network was restored after being lost
                     if (_isRunning.value && !isUserExplicitStop && this@WarpVpnService.isWarpAutoReconnectEnabled()) {
-                        val reason = if (isPhysicalNetworkLost) "Восстановление сети" else "Смена сети"
+                        val reason = when {
+                            isPhysicalNetworkLost -> "Восстановление сети"
+                            transportChanged -> if (isCellular) "Мобильная сеть" else "Wi-Fi"
+                            else -> "Смена сети"
+                        }
                         isPhysicalNetworkLost = false
                         triggerAutoReconnect(reason)
                     }
@@ -412,21 +478,40 @@ class WarpVpnService : VpnService() {
             try {
                 Log.i(TAG, "Starting WARP connection watchdog...")
 
-                // Initial background ping check after start
-                delay(1500)
-                var initialPing = pingTunnel(3500)
                 val isMasque = WarpConfigManager.isMasqueMode(this@WarpVpnService)
                 val modeLabel = if (isMasque) "MASQUE HTTP/3" else "AWG 3.1"
-                if (initialPing < 0) {
+
+                var initialHealthy = false
+                var initialPing = -1L
+
+                if (!isMasque) {
+                    // Ждём реальный WireGuard handshake + RX пакеты (до ~4.5с)
+                    repeat(9) {
+                        if (!_isRunning.value || isUserExplicitStop) return@launch
+                        if (isAwgHandshakeHealthy(185L)) {
+                            initialHealthy = true
+                            return@repeat
+                        }
+                        delay(500)
+                    }
+                    if (initialHealthy) {
+                        initialPing = pingTunnel(2500)
+                    }
+                } else {
+                    delay(1500)
+                    initialPing = pingTunnel(3500)
+                    initialHealthy = initialPing >= 0
+                }
+
+                if (!initialHealthy) {
                     if (!isMasque && WarpConfigManager.isAutoFailoverEnabled(this@WarpVpnService) && consecutiveFailovers < 3) {
                         consecutiveFailovers++
-                        // Quick failover at launch if initial endpoint is blocked (max 3 attempts)
-                        Log.w(TAG, "Initial ping failed, attempting immediate failover to alternate port...")
                         val curConf = WarpConfigManager.currentConfig.value
                         val curEp = WarpConfigManager.extractEndpoint(curConf)
                         val altEp = WarpEndpointOptimizer.getNextCandidateEndpoint(curEp)
                         val newConf = WarpEndpointOptimizer.optimizeConfigString(curConf, altEp)
                         WarpConfigManager.saveConfig(this@WarpVpnService, newConf)
+                        Log.w(TAG, "No handshake ($consecutiveFailovers/3), switching endpoint $curEp -> $altEp")
                         _connectionStatus.value = "Смена узла на $altEp..."
                         startForegroundNotification("WARP: Смена узла ($altEp)...")
                         stopTunnelInternal()
@@ -436,50 +521,63 @@ class WarpVpnService : VpnService() {
                         }
                         return@launch
                     } else {
-                        Log.w(TAG, "Initial ping failed in MASQUE mode, will continue watchdog checks")
+                        Log.w(TAG, "Initial health check did not complete, continuing watchdog monitoring")
                     }
                 } else {
-                    _warpPingMs.value = initialPing
-                    startForegroundNotification("WARP $modeLabel (${initialPing}ms)")
+                    consecutiveFailovers = 0
+                    _warpPingMs.value = if (initialPing >= 0) initialPing else 0L
+                    val pingSuffix = if (initialPing >= 0) "${initialPing}ms" else "Активен"
+                    _connectionStatus.value = "Подключен ($modeLabel)"
+                    startForegroundNotification("WARP $modeLabel ($pingSuffix)")
                 }
 
                 var consecutiveFailures = 0
                 while (_isRunning.value && !isUserExplicitStop) {
-                    delay(12000) // Regular check interval (12 seconds)
+                    delay(10000)
 
                     if (!_isRunning.value || isUserExplicitStop) break
 
-                    val ping = pingTunnel(3500)
                     val currentIsMasque = WarpConfigManager.isMasqueMode(this@WarpVpnService)
                     val currentModeLabel = if (currentIsMasque) "MASQUE HTTP/3" else "AWG 3.1"
-                    if (ping >= 0) {
+
+                    val handshakeOk = if (!currentIsMasque) isAwgHandshakeHealthy(185L) else false
+                    val ping = if (currentIsMasque || handshakeOk) pingTunnel(3000) else -1L
+                    val healthy = if (currentIsMasque) ping >= 0 else (handshakeOk || ping >= 0)
+
+                    if (healthy) {
                         consecutiveFailures = 0
-                        _warpPingMs.value = ping
+                        consecutiveFailovers = 0
+                        if (ping >= 0) _warpPingMs.value = ping
+                        val pingSuffix = if (ping >= 0) "${ping}ms" else "Активен"
                         _connectionStatus.value = "Подключен ($currentModeLabel)"
-                        startForegroundNotification("WARP $currentModeLabel (${ping}ms)")
+                        startForegroundNotification("WARP $currentModeLabel ($pingSuffix)")
                     } else {
                         _warpPingMs.value = -1L
                         consecutiveFailures++
-                        Log.w(TAG, "WARP packet loss detected (failure $consecutiveFailures/2)")
+                        Log.w(TAG, "WARP health check failed ($consecutiveFailures/2)")
+
+                        if (consecutiveFailures == 1 && !currentIsMasque) {
+                            protectCurrentSockets()
+                        }
 
                         if (consecutiveFailures >= 2 && !isUserExplicitStop && _isRunning.value && WarpConfigManager.isAutoFailoverEnabled(this@WarpVpnService)) {
                             consecutiveFailures = 0
                             if (!currentIsMasque) {
+                                consecutiveFailovers++
                                 val currentConf = WarpConfigManager.currentConfig.value
                                 val currentEp = WarpConfigManager.extractEndpoint(currentConf)
                                 val nextEp = WarpEndpointOptimizer.getNextCandidateEndpoint(currentEp)
-                                Log.i(TAG, "Failover: rotating blocked port $currentEp -> $nextEp")
-                                val newConf = WarpEndpointOptimizer.optimizeConfigString(currentConf, nextEp)
-                                WarpConfigManager.saveConfig(this@WarpVpnService, newConf)
-                                _connectionStatus.value = "Смена порта на $nextEp..."
-                                startForegroundNotification("WARP: Смена порта ($nextEp)...")
+                                val updatedConf = WarpEndpointOptimizer.optimizeConfigString(currentConf, nextEp)
+                                WarpConfigManager.saveConfig(this@WarpVpnService, updatedConf)
+                                Log.i(TAG, "Periodic failover: rotating endpoint $currentEp -> $nextEp")
+                                _connectionStatus.value = "Смена узла на $nextEp..."
+                                startForegroundNotification("WARP: Смена узла ($nextEp)...")
                             } else {
                                 Log.i(TAG, "Failover: reconnecting MASQUE HTTP/3 session...")
                                 _connectionStatus.value = "Переподключение MASQUE..."
                                 startForegroundNotification("WARP: Переподключение MASQUE...")
                             }
-                            
-                            // Перезапуск туннеля
+
                             stopTunnelInternal()
                             delay(400)
                             if (_isRunning.value && !isUserExplicitStop) {
@@ -521,6 +619,7 @@ class WarpVpnService : VpnService() {
             Log.w(TAG, "WARP tunnel already running")
             return
         }
+        consecutiveFailovers = 0
 
         serviceScope.launch {
             try {
@@ -540,29 +639,41 @@ class WarpVpnService : VpnService() {
 
     private suspend fun startTunnelInternal() {
         _connectionStatus.value = "Подключение..."
+        val loader = WarpLoaderManager.getActiveLoader(this@WarpVpnService)
+        val caps = loader.capabilities
+        val isMasqueMode = caps.supportsMasque && WarpConfigManager.isMasqueMode(this@WarpVpnService)
+
         val rawConfig = WarpConfigManager.currentConfig.value
         val parsed = AwgUapiFormatter.parseConfig(rawConfig)
 
-        if (parsed.privateKeyHex.isEmpty()) {
+        // Фикс бага #4: в режиме MASQUE не требуем WireGuard PrivateKey
+        if (!isMasqueMode && parsed.privateKeyHex.isEmpty()) {
             throw IllegalStateException("В конфиге WARP отсутствует PrivateKey")
         }
 
-        startForegroundNotification("Подключение к Cloudflare WARP...")
+        startForegroundNotification("Подключение к WARP v${loader.versionName}...")
 
         // Resolve letter-based/domain endpoints before creating TUN (prevents DNS deadlock & Go panic)
         var resolvedEndpoint = resolveEndpointToIp(parsed.peerEndpoint) ?: "162.159.192.1:500"
-        // В РФ порты Wireguard 2408, 854, 8854 заблокированы ТСПУ.
-        // Белый список портов: 500 (IKEv2), 4500 (IPsec NAT-T), 1701 (L2TP).
-        val validPorts = listOf(":500", ":4500", ":1701")
-        if (validPorts.none { resolvedEndpoint.endsWith(it) }) {
-            val ipPart = resolvedEndpoint.substringBefore(":")
-            val effectiveIp = if (ipPart.isBlank() || ipPart.contains("cloudflareclient") || ipPart.startsWith("8.") || ipPart.startsWith("188.")) "162.159.192.1" else ipPart
-            resolvedEndpoint = "$effectiveIp:500"
+        // Фикс бага #5: строгий whitelist портов применяется только для исторических загрузчиков, где он был в коде
+        if (caps.enforceStrictPortWhitelist && caps.allowedPorts.isNotEmpty()) {
+            val portNum = resolvedEndpoint.substringAfterLast(":", "").toIntOrNull()
+            if (portNum == null || portNum !in caps.allowedPorts) {
+                val ipPart = resolvedEndpoint.substringBefore(":")
+                val effectiveIp = if (ipPart.isBlank() || ipPart.contains("cloudflareclient")) "162.159.192.1" else ipPart
+                resolvedEndpoint = "$effectiveIp:500"
+            }
         }
-        var effectiveKeepalive = parsed.peerPersistentKeepalive ?: 25
-        val isGameMode = isGamingModeEnabled()
-        if (isGameMode) {
-            effectiveKeepalive = 10 // Aggressive UDP keepalive prevents NAT drop during gaming
+
+        val isCellular = isActivePhysicalNetworkCellular()
+        lastPhysicalIsCellular = isCellular
+        val baseKeepalive = parsed.peerPersistentKeepalive ?: caps.defaultKeepalive
+        val effectiveKeepalive = if (caps.supportsCellularStability && (isCellular || isGamingModeEnabled())) {
+            10 // Частый keepalive держит UDP NAT на мобильном CGNAT и убирает «Соединение...» в Telegram
+        } else if (caps.supportsCellularStability) {
+            minOf(baseKeepalive, 15)
+        } else {
+            baseKeepalive
         }
 
         val finalParsed = parsed.copy(
@@ -570,8 +681,11 @@ class WarpVpnService : VpnService() {
             peerPersistentKeepalive = effectiveKeepalive
         )
 
-        val isMasqueMode = WarpConfigManager.isMasqueMode(this@WarpVpnService)
-        val modeTitle = if (isMasqueMode) "Cloudflare WARP (MASQUE HTTP/2)" else "Cloudflare WARP (AmneziaWG)"
+        val modeTitle = if (isMasqueMode) {
+            "Cloudflare WARP v${loader.versionName} (MASQUE)"
+        } else {
+            "Cloudflare WARP v${loader.versionName} (AWG)"
+        }
 
         // Build TUN interface
         val builder = Builder()
@@ -588,7 +702,8 @@ class WarpVpnService : VpnService() {
         val ipv6Enabled = isWarpIpv6Enabled(this@WarpVpnService)
         val tgFixEnabled = isWarpTgFixEnabled(this@WarpVpnService)
 
-        // Add Addresses
+        // Add Addresses (Фикс бага #6: гарантируем минимум один IPv4 адрес)
+        var addedV4Address = false
         for (addr in finalParsed.addresses) {
             try {
                 val parts = addr.split("/")
@@ -599,9 +714,13 @@ class WarpVpnService : VpnService() {
                 }
                 val prefix = if (parts.size > 1) parts[1].trim().toInt() else if (isV6) 128 else 32
                 builder.addAddress(ip, prefix)
+                if (!isV6) addedV4Address = true
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to parse address: $addr", e)
             }
+        }
+        if (!addedV4Address) {
+            builder.addAddress("172.16.0.2", 32)
         }
 
         // Add Routes (default route for VPN)
@@ -626,25 +745,33 @@ class WarpVpnService : VpnService() {
         }
 
         if (!hasV4) builder.addRoute("0.0.0.0", 0)
-        if (ipv6Enabled && !hasV6) {
+        if (ipv6Enabled) {
+            if (!hasV6) {
+                try {
+                    builder.addRoute("::", 0)
+                } catch (e: Exception) {
+                    Log.w(TAG, "IPv6 route not supported on interface", e)
+                }
+            }
+        } else {
+            // Захватываем IPv6 в локальную «чёрную дыру» внутри TUN, но не отправляем в пир,
+            // чтобы мобильный операторский IPv6 не уходил в обход WARP и Telegram мгновенно шёл по IPv4
             try {
+                builder.addAddress("fd00::2", 128)
                 builder.addRoute("::", 0)
             } catch (e: Exception) {
-                Log.w(TAG, "IPv6 route not supported on interface", e)
+                Log.w(TAG, "Failed to add IPv6 sink route", e)
             }
         }
 
-        // Dedicated Telegram IPv4 Direct DC routing
-        if (tgFixEnabled) {
+        // Фикс бага #13: без перекрывающихся подсетей (91.108.0.0/16 уже покрывает 91.108.x/22)
+        if (tgFixEnabled && !hasV4) {
             val telegramSubnets = listOf(
                 "149.154.160.0" to 20,
-                "91.108.4.0" to 22,
-                "91.108.8.0" to 22,
-                "91.108.12.0" to 22,
-                "91.108.16.0" to 22,
-                "91.108.20.0" to 22,
-                "91.108.56.0" to 22,
-                "91.108.0.0" to 16
+                "91.108.0.0" to 16,
+                "91.105.192.0" to 23,
+                "95.161.64.0" to 20,
+                "185.76.151.0" to 24
             )
             for ((tip, tprefix) in telegramSubnets) {
                 try {
@@ -653,8 +780,8 @@ class WarpVpnService : VpnService() {
             }
         }
 
-        // Add DNS (Use selected DNS preset if Private DNS is not active or force override is enabled, otherwise config DNS)
-        val customDnsServers = WarpDnsManager.getDnsServers(this@WarpVpnService)
+        // Add DNS (Кастомный DNS-центр применяется только если поддерживается выбранным загрузчиком)
+        val customDnsServers = if (caps.supportsCustomDns) WarpDnsManager.getDnsServers(this@WarpVpnService) else emptyList()
         val isForceOverride = isWarpDnsForceOverride()
         val dnsList = if (customDnsServers.isNotEmpty() && (!WarpDnsManager.isPrivateDnsActive(this@WarpVpnService) || isForceOverride)) {
             customDnsServers
@@ -674,8 +801,10 @@ class WarpVpnService : VpnService() {
             }
         }
 
-        val effectiveMtu = minOf(finalParsed.mtu, 1280)
+        val maxMtu = if (caps.supportsCellularStability && isCellular) 1200 else caps.defaultMtu
+        val effectiveMtu = minOf(finalParsed.mtu, maxMtu)
         builder.setMtu(effectiveMtu)
+        Log.i(TAG, "WARP v${loader.versionName} TUN config: cellular=$isCellular, mtu=$effectiveMtu, keepalive=${effectiveKeepalive}s")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             builder.setMetered(false)
         }
@@ -683,11 +812,19 @@ class WarpVpnService : VpnService() {
             builder.allowBypass()
         } catch (_: Exception) {}
 
-        try {
-            builder.addDisallowedApplication(packageName)
-        } catch (_: Exception) {}
+        // Для MASQUE исключаем само приложение; для AWG сокеты защищены через protect(sockV4/sockV6),
+        // поэтому оставляем приложение внутри туннеля (встроенный спидтест и пинг идут реально через WARP).
+        if (isMasqueMode) {
+            try {
+                builder.addDisallowedApplication(packageName)
+            } catch (_: Exception) {}
+        }
 
-        io.github.dovecoteescapee.byedpi.splittunnel.SplitTunnelManager.applySplitTunnel(builder, this@WarpVpnService)
+        io.github.dovecoteescapee.byedpi.splittunnel.SplitTunnelManager.applySplitTunnel(
+            builder = builder,
+            context = this@WarpVpnService,
+            excludeOwnPackage = isMasqueMode
+        )
 
         // Establish TUN
         val pfd = builder.establish() ?: throw IllegalStateException("Не удалось создать TUN интерфейс")
@@ -695,11 +832,11 @@ class WarpVpnService : VpnService() {
         tunFd = pfd
 
         if (isMasqueMode) {
-            Log.i(TAG, "Starting Cloudflare WARP via Mihomo MASQUE (HTTP/2 + SNI)...")
+            Log.i(TAG, "Starting Cloudflare WARP v${loader.versionName} via Mihomo MASQUE (HTTP/2 + SNI)...")
             val masqueConfig = WarpConfigManager.getMasqueConfig(this@WarpVpnService)
             WarpMasqueClient.start(this@WarpVpnService, pfd, masqueConfig)
             _isRunning.value = true
-            val statusText = "Подключен (WARP MASQUE)"
+            val statusText = "Подключен (WARP v${loader.versionName} MASQUE)"
             _connectionStatus.value = statusText
             startForegroundNotification("🟢 $statusText: ${masqueConfig.endpointHost}:${masqueConfig.endpointPort}")
             Log.i(TAG, "WARP MASQUE tunnel successfully activated on port ${masqueConfig.endpointPort}")
@@ -707,26 +844,14 @@ class WarpVpnService : VpnService() {
             return
         }
 
-        val gwProxy = if (ProxyGatewayManager.isEnabled(this)) ProxyGatewayManager.getSelectedProxy(this) else null
-
         // Используем высокоскоростное нативное ядро GoBackend с обходом ТСПУ (AWG 3.1) и защитой сокетов
-        val uapi = AwgUapiFormatter.toUapi(finalParsed)
-        var effectiveUapi = uapi
-        if (gwProxy != null) {
-            val epParts = resolvedEndpoint.split(":")
-            val tHost = epParts.getOrNull(0) ?: "162.159.192.1"
-            val tPort = epParts.getOrNull(1)?.toIntOrNull() ?: 2408
-            val relayPort = ProxyGatewayManager.startUdpRelay(gwProxy.host, gwProxy.port, tHost, tPort, this)
-            if (relayPort != null) {
-                effectiveUapi = uapi.replace("endpoint=$resolvedEndpoint", "endpoint=127.0.0.1:$relayPort")
-                Log.i(TAG, "WARP routed via Proxy Gateway ${gwProxy.host}:${gwProxy.port} (local relay 127.0.0.1:$relayPort)")
-            } else {
-                Log.w(TAG, "Proxy Gateway ${gwProxy.host}:${gwProxy.port} does not support UDP ASSOCIATE, falling back to direct")
-            }
-        }
-        Log.d(TAG, "Starting GoBackend.awgTurnOn with UAPI length: ${effectiveUapi.length} for endpoint: $resolvedEndpoint")
+        // Прокси-шлюз скрыт из интерфейса: не используем старый сохранённый флаг, чтобы не тормозить старт WARP
+        val effectiveUapi = AwgUapiFormatter.toUapi(finalParsed, includeIpv6 = ipv6Enabled)
+        Log.d(TAG, "Starting GoBackend.awgTurnOn (loader v${loader.versionName}) UAPI len=${effectiveUapi.length}, ep=$resolvedEndpoint")
 
+        // Фикс бага #12: обнуляем tunFd после detachFd(), чтобы не закрывать чужой FD в stopTunnelInternal()
         val nativeFd = pfd.detachFd()
+        tunFd = null
         val handle = GoBackend.awgTurnOn("awg0", nativeFd, effectiveUapi)
         if (handle < 0) {
             try {
@@ -743,10 +868,19 @@ class WarpVpnService : VpnService() {
         if (sockV6 >= 0) protect(sockV6)
 
         _isRunning.value = true
-        val statusText = "Подключен (WARP AWG 3.1)"
+        val statusText = "Подключен (WARP v${loader.versionName})"
         _connectionStatus.value = statusText
-        startForegroundNotification("🟢 $statusText: ${parsed.peerEndpoint ?: "Cloudflare"}")
-        Log.i(TAG, "WARP tunnel successfully activated. Handle: $handle")
+        startForegroundNotification("🟢 $statusText: $resolvedEndpoint")
+        Log.i(TAG, "WARP v${loader.versionName} tunnel activated. Handle: $handle")
+
+        // Аутентичное поведение загрузчика v1.6: автозапуск TgWsProxy при включённом TG Fix
+        if (caps.legacyAutoStartTgProxy && tgFixEnabled && !io.github.dovecoteescapee.byedpi.tgproxy.TgWsProxyService.isRunning.value) {
+            try {
+                io.github.dovecoteescapee.byedpi.tgproxy.TgWsProxyService.start(this@WarpVpnService)
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not auto-start TgWsProxyService (v1.6 compat)", e)
+            }
+        }
 
         // Start ping and health watchdog
         startWatchdog()
@@ -762,6 +896,8 @@ class WarpVpnService : VpnService() {
             ProxyGatewayManager.stopUdpRelay()
             if (tunnelHandle >= 0) {
                 GoBackend.awgTurnOff(tunnelHandle)
+                // Фикс бага #2: сбрасываем handle, чтобы избежать double-free при stop/resume
+                tunnelHandle = -1
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error pausing tunnel", e)

@@ -5,6 +5,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -78,14 +80,17 @@ object ProxyGatewayManager {
         if (rawList.isEmpty()) return@withContext null
 
         android.util.Log.i("ProxyGatewayManager", "Downloaded ${rawList.size} proxies, testing...")
+        val semaphore = Semaphore(32)
         val results = coroutineScope {
             rawList.map { line ->
                 async(Dispatchers.IO) {
-                    val parts = line.split(":")
-                    if (parts.size != 2) return@async null
-                    val host = parts[0]
-                    val port = parts[1].toIntOrNull() ?: return@async null
-                    testSocks5Forward(host, port)
+                    semaphore.withPermit {
+                        val parts = line.split(":")
+                        if (parts.size != 2) return@withPermit null
+                        val host = parts[0]
+                        val port = parts[1].toIntOrNull() ?: return@withPermit null
+                        testSocks5Forward(host, port)
+                    }
                 }
             }.awaitAll().filterNotNull()
         }

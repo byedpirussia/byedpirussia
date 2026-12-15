@@ -68,8 +68,9 @@ object WarpMasqueClient {
             }
         }
 
-        val bestHost = findBestMasqueEndpoint(activeConfig.endpointHost, if (activeConfig.endpointPort <= 0) 443 else activeConfig.endpointPort)
-        val effectiveConfig = activeConfig.copy(endpointHost = bestHost, endpointPort = 443)
+        val targetPort = if (activeConfig.endpointPort in 1..65535) activeConfig.endpointPort else 443
+        val bestHost = findBestMasqueEndpoint(activeConfig.endpointHost, targetPort)
+        val effectiveConfig = activeConfig.copy(endpointHost = bestHost, endpointPort = targetPort)
 
         val workDir = File(vpnService.filesDir, "mihomo_work").apply { mkdirs() }
         val configFile = File(workDir, "config.yaml")
@@ -188,7 +189,8 @@ object WarpMasqueClient {
             |  - name: "WARP-MASQUE"
             |    type: masque
             |    server: $resolvedIp
-            |    port: 443
+            |    port: ${config.endpointPort}
+            |    sni: $sni
             |    network: h2
             |    skip-cert-verify: true
             |    ip: $ipv4

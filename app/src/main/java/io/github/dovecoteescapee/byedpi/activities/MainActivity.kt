@@ -102,6 +102,7 @@ class MainActivity : BaseActivity() {
         }
 
     private var warpConnectJob: kotlinx.coroutines.Job? = null
+    private var speedTestJob: kotlinx.coroutines.Job? = null
 
     private val warpVpnRegister =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -397,8 +398,8 @@ class MainActivity : BaseActivity() {
                 var connected = false
                 for (attempt in 1..10) {
                     if (attempt > 1) {
-                        WarpVpnService.stop(this@MainActivity)
-                        delay(500L)
+                        WarpVpnService.stopAndAwait(this@MainActivity)
+                        delay(150L)
                         WarpVpnService.start(this@MainActivity)
                     }
                     val startTime = System.currentTimeMillis()
@@ -780,6 +781,7 @@ class MainActivity : BaseActivity() {
     }
 
     override fun onDestroy() {
+        speedTestJob?.cancel()
         super.onDestroy()
         unregisterReceiver(receiver)
     }
@@ -914,7 +916,7 @@ class MainActivity : BaseActivity() {
                 tvAddr.text = preset.hostOrIps
                 val isChecked = (preset.key == selectedKey)
                 rb.isChecked = isChecked
-                card.strokeColor = if (isChecked) getThemeColor(com.google.android.material.R.attr.colorPrimary) else getThemeColor(com.google.android.material.R.attr.colorOutlineVariant)
+                card.strokeColor = if (isChecked) getThemeColor(androidx.appcompat.R.attr.colorPrimary) else getThemeColor(com.google.android.material.R.attr.colorOutlineVariant)
                 card.strokeWidth = if (isChecked) dpToPx(1.8f) else dpToPx(1f)
 
                 if (preset.isCustom) {
@@ -1047,10 +1049,9 @@ class MainActivity : BaseActivity() {
             dialog.dismiss()
 
             if (WarpVpnService.isRunning.value) {
-                WarpVpnService.stop(this)
-                binding.root.postDelayed({
-                    WarpVpnService.start(this)
-                }, 400)
+                lifecycleScope.launch {
+                    WarpVpnService.restartSafely(this@MainActivity)
+                }
             }
         }
 
@@ -1074,9 +1075,7 @@ class MainActivity : BaseActivity() {
                 lifecycleScope.launch {
                     val (ep, ping) = WarpConfigManager.optimizeEndpoint(this@MainActivity)
                     if (WarpVpnService.isRunning.value) {
-                        WarpVpnService.stop(this@MainActivity)
-                        delay(500)
-                        WarpVpnService.start(this@MainActivity)
+                        WarpVpnService.restartSafely(this@MainActivity)
                     } else {
                         WarpVpnService.start(this@MainActivity)
                     }
@@ -1751,9 +1750,276 @@ class MainActivity : BaseActivity() {
             .show()
     }
 
+    private var selectedHomeMode: String = "warp"
+    private var lastHeroRunningState: Boolean? = null
+
+    private fun setupCleanHomeM3() {
+        selectedHomeMode = getPreferences().getString("home_selected_mode", "warp") ?: "warp"
+        val initialBtnId = when (selectedHomeMode) {
+            "byedpi" -> R.id.seg_mode_byedpi
+            "vless" -> R.id.seg_mode_vless
+            "tg" -> R.id.seg_mode_tg
+            else -> R.id.seg_mode_warp
+        }
+        binding.m3HomeModeGroup.check(initialBtnId)
+
+        io.github.dovecoteescapee.byedpi.utility.ExpressiveMotion.attachSpringPress(binding.m3StatusCircle, 0.91f)
+        io.github.dovecoteescapee.byedpi.utility.ExpressiveMotion.attachSpringPress(binding.rowHomeWarpLoader, 0.98f)
+        io.github.dovecoteescapee.byedpi.utility.ExpressiveMotion.attachSpringPress(binding.rowHomeWarpConfig, 0.98f)
+        io.github.dovecoteescapee.byedpi.utility.ExpressiveMotion.attachSpringPress(binding.rowHomeByedpiStrategy, 0.98f)
+        io.github.dovecoteescapee.byedpi.utility.ExpressiveMotion.attachSpringPress(binding.rowHomeVlessServer, 0.98f)
+        io.github.dovecoteescapee.byedpi.utility.ExpressiveMotion.animateStaggeredEntrance(binding.containerM3)
+
+        binding.m3HomeModeGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            selectedHomeMode = when (checkedId) {
+                R.id.seg_mode_byedpi -> "byedpi"
+                R.id.seg_mode_vless -> "vless"
+                R.id.seg_mode_tg -> "tg"
+                else -> "warp"
+            }
+            getPreferences().edit().putString("home_selected_mode", selectedHomeMode).apply()
+            updateM3State()
+        }
+
+        binding.m3StatusCircle.setOnClickListener {
+            val isAnyRunningNow = appStatus.first == AppStatus.Running ||
+                WarpVpnService.isRunning.value ||
+                VlessVpnService.isRunning.value ||
+                TgWsProxyService.isRunning.value
+            val warpStatusNow = WarpVpnService.connectionStatus.value
+            val isWarpConnecting = !WarpVpnService.isRunning.value && (
+                warpStatusNow.contains("Подключ", ignoreCase = true) ||
+                    warpStatusNow.contains("Запуск", ignoreCase = true) ||
+                    warpStatusNow.contains("Попытка", ignoreCase = true)
+                )
+
+            if (isAnyRunningNow) {
+                disconnectAllServices()
+                return@setOnClickListener
+            }
+            if (isWarpConnecting) {
+                WarpVpnService.stop(this)
+                Toast.makeText(this, "Подключение WARP отменено", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
+            when (selectedHomeMode) {
+                "byedpi" -> toggleByeDpi()
+                "vless" -> toggleVless()
+                "tg" -> toggleTgProxy()
+                else -> toggleWarp()
+            }
+        }
+
+        binding.homeWarpProtocolGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            val loader = io.github.dovecoteescapee.byedpi.warp.loader.WarpLoaderManager.getActiveLoader(this)
+            val newIsMasque = (checkedId == R.id.btn_home_warp_proto_masque)
+            if (newIsMasque && !loader.capabilities.supportsMasque) {
+                binding.homeWarpProtocolGroup.check(R.id.btn_home_warp_proto_awg)
+                Toast.makeText(
+                    this,
+                    "MASQUE не поддерживается в загрузчике v${loader.versionName}",
+                    Toast.LENGTH_SHORT
+                ).show()
+                return@addOnButtonCheckedListener
+            }
+            if (WarpConfigManager.isMasqueMode(this) == newIsMasque) return@addOnButtonCheckedListener
+            WarpConfigManager.setMasqueMode(this, newIsMasque)
+            val msgRes = if (newIsMasque) R.string.m3_warp_proto_switched_masque else R.string.m3_warp_proto_switched_awg
+            Toast.makeText(this, msgRes, Toast.LENGTH_SHORT).show()
+            updateM3State()
+            if (WarpVpnService.isRunning.value) {
+                lifecycleScope.launch {
+                    WarpVpnService.restartSafely(this@MainActivity)
+                }
+            }
+        }
+
+        binding.rowHomeWarpLoader.setOnClickListener {
+            showHomeWarpLoaderDialog()
+        }
+
+        binding.rowHomeWarpConfig.setOnClickListener {
+            showWarpConfigsDialog()
+        }
+
+        binding.btnHomeWarpPreset.setOnClickListener {
+            val loader = io.github.dovecoteescapee.byedpi.warp.loader.WarpLoaderManager.getActiveLoader(this)
+            if (!loader.capabilities.supportsJunkPresets) {
+                Toast.makeText(this, "Пресеты Jc не поддерживаются в загрузчике v${loader.versionName}", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val (idx, preset) = WarpConfigManager.cycleNextJunkPreset(this)
+            val total = WarpConfigManager.JUNK_PRESETS.size
+            updateM3State()
+            val reconnectMsg = if (WarpVpnService.isRunning.value) " Переподключаю..." else ""
+            Toast.makeText(
+                this,
+                "Пресет ${idx + 1}/$total: ${preset.name} (Jc=${preset.jc}, Jmin=${preset.jmin}, Jmax=${preset.jmax}).$reconnectMsg",
+                Toast.LENGTH_LONG
+            ).show()
+            if (WarpVpnService.isRunning.value) {
+                lifecycleScope.launch {
+                    WarpVpnService.restartSafely(this@MainActivity)
+                }
+            }
+        }
+
+        binding.rowHomeByedpiStrategy.setOnClickListener {
+            showStrategyConstructorDialog()
+        }
+        binding.btnHomeByedpiAuto.setOnClickListener {
+            showStrategyConstructorDialog()
+        }
+
+        binding.rowHomeVlessServer.setOnClickListener {
+            startActivity(Intent(this, VlessListActivity::class.java))
+            if (io.github.dovecoteescapee.byedpi.utility.AppearanceManager.isAnimationsEnabled(this)) {
+                @Suppress("DEPRECATION")
+                overridePendingTransition(R.anim.m3_screen_enter, R.anim.m3_screen_exit)
+            }
+        }
+        binding.btnHomeVlessOpen.setOnClickListener {
+            startActivity(Intent(this, VlessListActivity::class.java))
+            if (io.github.dovecoteescapee.byedpi.utility.AppearanceManager.isAnimationsEnabled(this)) {
+                @Suppress("DEPRECATION")
+                overridePendingTransition(R.anim.m3_screen_enter, R.anim.m3_screen_exit)
+            }
+        }
+
+        binding.btnHomeTgOpen.setOnClickListener {
+            if (!TgWsProxyService.isRunning.value) {
+                TgWsProxyService.start(this)
+            }
+            val secret = TgWsProxyService.getEffectiveSecret(this)
+            val tgUri = Uri.parse("tg://proxy?server=127.0.0.1&port=1443&secret=$secret")
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, tgUri))
+            } catch (_: Exception) {
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("Telegram Proxy", tgUri.toString()))
+                Toast.makeText(this, R.string.tg_proxy_copied, Toast.LENGTH_LONG).show()
+            }
+        }
+
+        io.github.dovecoteescapee.byedpi.utility.ExpressiveMotion.attachSpringPress(binding.btnHomeSpeedtest, 0.94f)
+        binding.btnHomeSpeedtest.setOnClickListener {
+            toggleHomeSpeedTest()
+        }
+    }
+
+    private fun formatSpeedTestMbps(mbps: Double?): String {
+        if (mbps == null || !mbps.isFinite() || mbps <= 0.0) return "—"
+        return if (mbps >= 100.0) {
+            String.format(java.util.Locale.US, "%.0f Мбит/с", mbps)
+        } else {
+            String.format(java.util.Locale.US, "%.1f Мбит/с", mbps)
+        }
+    }
+
+    private fun toggleHomeSpeedTest() {
+        val running = speedTestJob?.isActive == true
+        if (running) {
+            speedTestJob?.cancel()
+            speedTestJob = null
+            binding.btnHomeSpeedtest.text = "Тест"
+            binding.progressHomeSpeedtest.visibility = View.GONE
+            binding.tvSpeedtestStatus.text = "Проверка остановлена"
+            io.github.dovecoteescapee.byedpi.utility.ExpressiveMotion.springPop(binding.btnHomeSpeedtest, 0.92f)
+            return
+        }
+
+        binding.btnHomeSpeedtest.text = "Стоп"
+        binding.tvSpeedtestPing.text = "..."
+        binding.tvSpeedtestDown.text = "—"
+        binding.tvSpeedtestUp.text = "—"
+        binding.tvSpeedtestStatus.text = "Подготовка..."
+        binding.progressHomeSpeedtest.visibility = View.VISIBLE
+        binding.progressHomeSpeedtest.setProgressCompat(5, true)
+        io.github.dovecoteescapee.byedpi.utility.ExpressiveMotion.springPop(binding.btnHomeSpeedtest, 0.92f)
+
+        speedTestJob = lifecycleScope.launch {
+            try {
+                val res = io.github.dovecoteescapee.byedpi.utility.SpeedTestRunner.run(this@MainActivity) { prog ->
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        binding.tvSpeedtestStatus.text = prog.statusText
+                        binding.progressHomeSpeedtest.setProgressCompat(prog.percent, true)
+                        if (prog.pingMs != null) {
+                            binding.tvSpeedtestPing.text = "${prog.pingMs} мс"
+                        }
+                        if (prog.downloadMbps != null) {
+                            binding.tvSpeedtestDown.text = formatSpeedTestMbps(prog.downloadMbps)
+                        }
+                        if (prog.uploadMbps != null) {
+                            binding.tvSpeedtestUp.text = formatSpeedTestMbps(prog.uploadMbps)
+                        }
+                    }
+                }
+                if (isFinishing || isDestroyed) return@launch
+                binding.tvSpeedtestPing.text = res.pingMs?.let { "$it мс" } ?: "—"
+                binding.tvSpeedtestDown.text = formatSpeedTestMbps(res.downloadMbps)
+                binding.tvSpeedtestUp.text = formatSpeedTestMbps(res.uploadMbps)
+                binding.tvSpeedtestStatus.text = if (res.pingMs == null && res.downloadMbps == null) {
+                    "Нет ответа от серверов (${res.routeLabel})"
+                } else {
+                    "${res.routeLabel} • ${res.serverName}"
+                }
+            } catch (_: kotlinx.coroutines.CancellationException) {
+                // cancelled by user or lifecycle
+            } catch (e: Exception) {
+                if (!isFinishing && !isDestroyed) {
+                    binding.tvSpeedtestStatus.text = "Ошибка: ${e.message ?: "нет сети"}"
+                }
+            } finally {
+                if (!isFinishing && !isDestroyed) {
+                    binding.btnHomeSpeedtest.text = "Тест"
+                    binding.progressHomeSpeedtest.visibility = View.GONE
+                    io.github.dovecoteescapee.byedpi.utility.ExpressiveMotion.springPop(binding.btnHomeSpeedtest, 0.94f)
+                }
+                speedTestJob = null
+            }
+        }
+    }
+
+    private fun showHomeWarpLoaderDialog() {
+        val versions = io.github.dovecoteescapee.byedpi.warp.loader.WarpLoaderVersion.entries.toTypedArray()
+        val current = io.github.dovecoteescapee.byedpi.warp.loader.WarpLoaderManager.getActiveLoader(this)
+        val checkedIdx = versions.indexOf(current).coerceAtLeast(0)
+        val labels = versions.map { v -> "v${v.versionName} — ${v.shortDescription}" }.toTypedArray()
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Загрузчик WARP")
+            .setSingleChoiceItems(labels, checkedIdx) { dialog, which ->
+                val chosen = versions[which]
+                if (chosen != current) {
+                    lifecycleScope.launch {
+                        val wasRunning = WarpVpnService.isRunning.value
+                        if (wasRunning) {
+                            WarpVpnService.stopAndAwait(this@MainActivity)
+                        }
+                        WarpConfigManager.switchLoader(this@MainActivity, chosen)
+                        updateM3State()
+                        Toast.makeText(
+                            this@MainActivity,
+                            if (wasRunning) "Загрузчик v${chosen.versionName} выбран (туннель остановлен)" else "Загрузчик WARP: v${chosen.versionName}",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+                dialog.dismiss()
+            }
+            .setNegativeButton("Закрыть", null)
+            .show()
+    }
+
     private fun setupM3Interface() {
         TgWsProxyService.initSecret(this)
         WarpConfigManager.init(this)
+        VlessVpnService.ensureStateReceiver(this)
+        setupCleanHomeM3()
 
         binding.m3BtnDisconnectAll.setOnClickListener {
             disconnectAllServices()
@@ -1895,6 +2161,23 @@ class MainActivity : BaseActivity() {
         binding.m3BtnWarpTgFix.setOnClickListener {
             showTelegramFixDialog()
         }
+        binding.m3BtnWarpNotWorking.setOnClickListener {
+            val (idx, preset) = WarpConfigManager.cycleNextJunkPreset(this)
+            val total = WarpConfigManager.JUNK_PRESETS.size
+            val reconnectMsg = if (WarpVpnService.isRunning.value) " Переподключаю..." else ""
+            Toast.makeText(
+                this,
+                "Пресет ${idx + 1}/$total: ${preset.name} (Jc=${preset.jc}, Jmin=${preset.jmin}, Jmax=${preset.jmax}).$reconnectMsg",
+                Toast.LENGTH_LONG
+            ).show()
+            if (WarpVpnService.isRunning.value) {
+                lifecycleScope.launch {
+                    WarpVpnService.stop(this@MainActivity)
+                    delay(400)
+                    startWarpWithUiFeedback()
+                }
+            }
+        }
 
         binding.m3SwitchVless.setOnClickListener {
             setSwitchLoading(binding.m3SwitchVless, binding.m3ProgressVless, true)
@@ -2032,6 +2315,7 @@ class MainActivity : BaseActivity() {
         TvNavigationHelper.setupButtonFocus(binding.m3BtnWarpModeAwg)
         TvNavigationHelper.setupButtonFocus(binding.m3BtnWarpPing)
         TvNavigationHelper.setupButtonFocus(binding.m3BtnWarpTgFix)
+        TvNavigationHelper.setupButtonFocus(binding.m3BtnWarpNotWorking)
         TvNavigationHelper.setupButtonFocus(binding.m3BtnVlessServers)
         TvNavigationHelper.setupButtonFocus(binding.m3BtnTgOpen)
         TvNavigationHelper.setupButtonFocus(binding.m3BtnTgChannel)
@@ -2149,61 +2433,137 @@ class MainActivity : BaseActivity() {
         val colorOutline = getThemeColor(com.google.android.material.R.attr.colorOutline)
         val colorOutlineVariant = getThemeColor(com.google.android.material.R.attr.colorOutlineVariant)
         val colorOnSurface = getThemeColor(com.google.android.material.R.attr.colorOnSurface)
+        val colorOnPrimary = getThemeColor(com.google.android.material.R.attr.colorOnPrimary)
         val colorSurfaceContainerHigh = getThemeColor(com.google.android.material.R.attr.colorSurfaceContainerHigh)
 
-        // 1. Hero Card & Status Badge
+        // 1. Чистый Material 3 Expressive Hero (без внешней рамки/карточки)
+        binding.m3HeroCard.strokeWidth = 0
+        binding.m3HeroCard.setCardBackgroundColor(android.graphics.Color.TRANSPARENT)
+
+        val activeLoader = io.github.dovecoteescapee.byedpi.warp.loader.WarpLoaderManager.getActiveLoader(this)
+        val activeCaps = activeLoader.capabilities
+        val isSelectedModeRunning = when (selectedHomeMode) {
+            "byedpi" -> isByeDpiRunning
+            "vless" -> isVlessRunning
+            "tg" -> isTgRunning
+            else -> isWarpRunning
+        }
+
+        val heroStateChanged = lastHeroRunningState != null && lastHeroRunningState != isAnyRunning
+        lastHeroRunningState = isAnyRunning
+
+        val warpStatusStrEarly = WarpVpnService.connectionStatus.value
+        val isHeroConnecting = !isAnyRunning && selectedHomeMode == "warp" && (
+            warpStatusStrEarly.contains("Подключ", ignoreCase = true) ||
+                warpStatusStrEarly.contains("Запуск", ignoreCase = true) ||
+                warpStatusStrEarly.contains("Попытка", ignoreCase = true)
+            )
+        binding.m3HeroLoadingIndicator.visibility = if (isHeroConnecting) View.VISIBLE else View.GONE
+        binding.m3StatusIcon.visibility = if (isHeroConnecting) View.GONE else View.VISIBLE
+
         if (isAnyRunning) {
-            binding.m3HeroCard.strokeColor = colorPrimary
-            binding.m3HeroCard.strokeWidth = dpToPx(2f)
-            binding.m3HeroCard.setCardBackgroundColor(colorSurfaceContainerHigh)
-
-            binding.m3StatusBadge.setCardBackgroundColor(colorPrimaryContainer)
-            binding.m3StatusBadge.strokeColor = colorPrimary
-            binding.m3StatusBadgeText.text = getString(R.string.m3_status_badge_protected)
-            binding.m3StatusBadgeText.setTextColor(colorOnPrimaryContainer)
-
-            binding.m3StatusCircle.setCardBackgroundColor(colorPrimaryContainer)
-            binding.m3StatusCircle.strokeColor = colorPrimary
+            io.github.dovecoteescapee.byedpi.utility.ExpressiveMotion.morphHeroButton(
+                card = binding.m3StatusCircle,
+                targetRadiusPx = dpToPx(72f).toFloat(),
+                targetBgColor = colorPrimary,
+                animatePop = heroStateChanged
+            )
+            binding.m3StatusCircle.strokeWidth = 0
             if (io.github.dovecoteescapee.byedpi.utility.AppearanceManager.isWinterMode(this)) {
-                binding.m3StatusIcon.setImageResource(R.drawable.ic_winter_tree_on)
-                binding.m3StatusIcon.imageTintList = null
+                io.github.dovecoteescapee.byedpi.utility.ExpressiveMotion.swapIconExpressive(
+                    binding.m3StatusIcon, R.drawable.ic_winter_tree_on, null
+                )
             } else {
-                binding.m3StatusIcon.setImageResource(R.drawable.ic_shield_check_24)
-                binding.m3StatusIcon.imageTintList = ColorStateList.valueOf(colorOnPrimaryContainer)
+                io.github.dovecoteescapee.byedpi.utility.ExpressiveMotion.swapIconExpressive(
+                    binding.m3StatusIcon, R.drawable.ic_shield_check_24, ColorStateList.valueOf(colorOnPrimary)
+                )
             }
             binding.m3StatusTitle.text = getString(R.string.m3_status_protected)
-            binding.m3StatusTitle.setTextColor(colorPrimary)
+            binding.m3StatusTitle.setTextColor(colorOnSurface)
 
             val activeList = mutableListOf<String>()
             if (isByeDpiRunning) activeList.add("ByeDPI")
-            if (isWarpRunning) activeList.add("WARP")
+            if (isWarpRunning) activeList.add("WARP v${activeLoader.versionName}")
             if (isVlessRunning) activeList.add("VLESS")
-            if (isTgRunning) activeList.add("TG Proxy")
-            binding.m3StatusSubtitle.text = getString(R.string.m3_status_subtitle_active_prefix, activeList.joinToString(", "))
-            binding.m3BtnDisconnectAll.visibility = View.VISIBLE
+            if (isTgRunning) activeList.add("TG")
+            binding.m3StatusSubtitle.text = activeList.joinToString(" • ")
+            binding.m3BtnDisconnectAll.visibility = if (isSelectedModeRunning && activeList.size == 1) View.GONE else View.VISIBLE
         } else {
-            binding.m3HeroCard.strokeColor = colorOutlineVariant
-            binding.m3HeroCard.strokeWidth = dpToPx(1f)
-            binding.m3HeroCard.setCardBackgroundColor(colorSurfaceVariant)
-
-            binding.m3StatusBadge.setCardBackgroundColor(colorSurface)
-            binding.m3StatusBadge.strokeColor = colorOutlineVariant
-            binding.m3StatusBadgeText.text = getString(R.string.m3_status_badge_disabled)
-            binding.m3StatusBadgeText.setTextColor(colorOutline)
-
-            binding.m3StatusCircle.setCardBackgroundColor(colorSurface)
-            binding.m3StatusCircle.strokeColor = colorOutlineVariant
+            io.github.dovecoteescapee.byedpi.utility.ExpressiveMotion.morphHeroButton(
+                card = binding.m3StatusCircle,
+                targetRadiusPx = dpToPx(38f).toFloat(),
+                targetBgColor = colorSurfaceContainerHigh,
+                animatePop = heroStateChanged
+            )
+            binding.m3StatusCircle.strokeWidth = 0
             if (io.github.dovecoteescapee.byedpi.utility.AppearanceManager.isWinterMode(this)) {
-                binding.m3StatusIcon.setImageResource(R.drawable.ic_winter_tree_off)
-                binding.m3StatusIcon.imageTintList = null
+                io.github.dovecoteescapee.byedpi.utility.ExpressiveMotion.swapIconExpressive(
+                    binding.m3StatusIcon, R.drawable.ic_winter_tree_off, null
+                )
             } else {
-                binding.m3StatusIcon.setImageResource(R.drawable.ic_shield_off_24)
-                binding.m3StatusIcon.imageTintList = ColorStateList.valueOf(colorOutline)
+                io.github.dovecoteescapee.byedpi.utility.ExpressiveMotion.swapIconExpressive(
+                    binding.m3StatusIcon, R.drawable.ic_shield_off_24, ColorStateList.valueOf(colorOnSurface)
+                )
             }
-            binding.m3StatusTitle.text = getString(R.string.m3_status_unprotected)
+            binding.m3StatusTitle.text = if (isHeroConnecting) "Подключение..." else getString(R.string.m3_status_unprotected)
             binding.m3StatusTitle.setTextColor(colorOnSurface)
-            binding.m3StatusSubtitle.text = getString(R.string.m3_status_subtitle_all_disabled)
+            binding.m3StatusSubtitle.text = when (selectedHomeMode) {
+                "byedpi" -> "ByeDPI"
+                "vless" -> "VLESS"
+                "tg" -> "TG Proxy"
+                else -> "WARP • загрузчик ${activeLoader.versionName}"
+            }
             binding.m3BtnDisconnectAll.visibility = View.GONE
+        }
+
+        // Обновление контекстной карточки под выбранный режим (без ViewOverlay-наложений)
+        val activePanel = when (selectedHomeMode) {
+            "byedpi" -> binding.panelModeByedpi
+            "vless" -> binding.panelModeVless
+            "tg" -> binding.panelModeTg
+            else -> binding.panelModeWarp
+        }
+        io.github.dovecoteescapee.byedpi.utility.ExpressiveMotion.switchPanelExpressive(
+            card = binding.m3ContextCard,
+            activePanel = activePanel,
+            allPanels = listOf(
+                binding.panelModeWarp,
+                binding.panelModeByedpi,
+                binding.panelModeVless,
+                binding.panelModeTg
+            )
+        )
+
+        // Контекст WARP
+        binding.tvHomeWarpLoaderVal.text = "v${activeLoader.versionName} — ${activeLoader.shortDescription.substringBefore("•").trim()}"
+        val warpEp = WarpConfigManager.extractEndpoint(WarpConfigManager.currentConfig.value)
+        val warpHistoryCount = WarpConfigManager.getWarpHistory(this).size.coerceAtLeast(1)
+        binding.tvHomeWarpConfigVal.text = "$warpEp ($warpHistoryCount в списке)"
+
+        val isMasqueHome = activeCaps.supportsMasque && WarpConfigManager.isMasqueMode(this)
+        val expectedHomeProtoId = if (isMasqueHome) R.id.btn_home_warp_proto_masque else R.id.btn_home_warp_proto_awg
+        if (binding.homeWarpProtocolGroup.checkedButtonId != expectedHomeProtoId) {
+            binding.homeWarpProtocolGroup.check(expectedHomeProtoId)
+        }
+        binding.rowHomeWarpProtocol.alpha = if (activeCaps.supportsMasque) 1.0f else 0.48f
+        if (activeCaps.supportsMasque) {
+            binding.tvHomeWarpProtoNote.visibility = View.GONE
+        } else {
+            binding.tvHomeWarpProtoNote.visibility = View.VISIBLE
+            binding.tvHomeWarpProtoNote.text = "Только AWG в v${activeLoader.versionName}"
+        }
+
+        binding.rowHomeWarpPresetBox.alpha = if (activeCaps.supportsJunkPresets) 1.0f else 0.48f
+        if (!activeCaps.supportsJunkPresets) {
+            binding.tvHomeWarpPresetVal.text = "Недоступно в загрузчике v${activeLoader.versionName}"
+        } else {
+            val (jc, jmin, jmax) = WarpConfigManager.extractJunkParams(WarpConfigManager.currentConfig.value)
+            val preset = WarpConfigManager.getCurrentJunkPreset(this)
+            binding.tvHomeWarpPresetVal.text = if (preset != null) {
+                "${preset.name} • Jc $jc · Jmin $jmin · Jmax $jmax"
+            } else {
+                "Jc $jc · Jmin $jmin · Jmax $jmax"
+            }
         }
 
         // 2. ByeDPI Switch & Subtitle
@@ -2212,6 +2572,7 @@ class MainActivity : BaseActivity() {
         val currentStrategy = StrategyCatalog.getStrategyById(currentStrategyId)
 
         binding.m3SwitchByedpi.isChecked = isByeDpiRunning
+        binding.tvHomeByedpiStrategyVal.text = currentStrategy.name
         binding.m3CardByedpi.strokeColor = if (isByeDpiRunning) colorPrimary else colorOutlineVariant
         binding.m3CardByedpi.strokeWidth = if (isByeDpiRunning) dpToPx(1.5f) else dpToPx(1f)
         if (isByeDpiRunning) {
@@ -2258,6 +2619,7 @@ class MainActivity : BaseActivity() {
 
         // 4. VLESS Switch & Subtitle
         val selectedVless = VlessManager.getSelectedConfig(this)
+        binding.tvHomeVlessServerVal.text = selectedVless?.name ?: getString(R.string.vless_no_servers)
         binding.m3SwitchVless.isChecked = isVlessRunning
         binding.m3CardVless.strokeColor = if (isVlessRunning) colorPrimary else colorOutlineVariant
         binding.m3CardVless.strokeWidth = if (isVlessRunning) dpToPx(1.5f) else dpToPx(1f)
@@ -2280,6 +2642,7 @@ class MainActivity : BaseActivity() {
         binding.m3CardTg.strokeWidth = if (isTgRunning) dpToPx(1.5f) else dpToPx(1f)
         binding.m3BtnTgOpen.visibility = if (isTgRunning) View.VISIBLE else View.GONE
         val tgStats = TgWsProxyService.trafficStats.value
+        binding.tvHomeTgStatus.text = if (isTgRunning) tgStats else "127.0.0.1:1443"
         if (isTgRunning) {
             binding.m3IconBoxTg.setCardBackgroundColor(colorPrimaryContainer)
             binding.m3SubTg.text = getString(R.string.status_working_prefix, tgStats)

@@ -158,8 +158,9 @@ object AppearanceManager {
             if (view is androidx.appcompat.widget.SwitchCompat) {
                 view.thumbTintList = android.content.res.ColorStateList.valueOf(accent)
             }
-        } else if (view is com.google.android.material.button.MaterialButton && view.strokeWidth == 0) {
-            view.backgroundTintList = android.content.res.ColorStateList.valueOf(accent)
+        }
+        if (view is com.google.android.material.button.MaterialButton) {
+            ExpressiveMotion.attachSpringPress(view, 0.95f)
         }
         if (view is ViewGroup) {
             for (i in 0 until view.childCount) {

@@ -204,7 +204,11 @@ object SplitTunnelManager {
     /**
      * Применяет правила раздельного туннелирования к VpnService.Builder
      */
-    fun applySplitTunnel(builder: VpnService.Builder, context: Context) {
+    fun applySplitTunnel(
+        builder: VpnService.Builder,
+        context: Context,
+        excludeOwnPackage: Boolean = true
+    ) {
         val ownPackage = context.applicationContext.packageName
 
         // Разрешаем приложениям обходить VPN напрямую в физическую сеть (важно для обхода детектов)
@@ -214,10 +218,13 @@ object SplitTunnelManager {
             Log.w(TAG, "allowBypass not supported or failed", e)
         }
 
-        // Всегда исключаем само приложение, чтобы локальные сокеты и туннели не замыкались сами на себя
-        try {
-            builder.addDisallowedApplication(ownPackage)
-        } catch (_: Exception) {}
+        // Исключаем само приложение, когда это требуется (ByeDPI/VLESS/MASQUE);
+        // для WARP AWG сокеты защищены через VpnService.protect(), поэтому трафик приложения может идти в туннель.
+        if (excludeOwnPackage) {
+            try {
+                builder.addDisallowedApplication(ownPackage)
+            } catch (_: Exception) {}
+        }
 
         val mode = getMode(context)
         val selectedPackages = getSelectedPackages(context)

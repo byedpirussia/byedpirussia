@@ -63,6 +63,8 @@ class SettingsActivity : BaseActivity() {
             Toast.makeText(this, "Проверка обновлений...", Toast.LENGTH_SHORT).show()
             io.github.dovecoteescapee.byedpi.utility.UpdateManager.checkForUpdates(this, manual = true)
         }
+
+        binding.tvCoreAppVersion.text = "ByeDPI Россия v${io.github.dovecoteescapee.byedpi.BuildConfig.VERSION_NAME} (${io.github.dovecoteescapee.byedpi.BuildConfig.VERSION_CODE})"
     }
 
     private fun setupAccordion(header: View, content: View, arrow: TextView) {

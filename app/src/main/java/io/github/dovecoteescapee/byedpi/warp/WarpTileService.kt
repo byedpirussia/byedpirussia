@@ -83,7 +83,6 @@ class WarpTileService : TileService() {
             }
 
             WarpVpnService.start(this)
-            updateStatus(true)
         }
     }
 

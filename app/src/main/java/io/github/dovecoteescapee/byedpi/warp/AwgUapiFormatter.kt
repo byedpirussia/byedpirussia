@@ -189,7 +189,7 @@ object AwgUapiFormatter {
     /**
      * Converts a ParsedAwgConfig to the exact UAPI format expected by libwg-go.so (IpcSet).
      */
-    fun toUapi(config: ParsedAwgConfig): String {
+    fun toUapi(config: ParsedAwgConfig, includeIpv6: Boolean = true): String {
         val sb = StringBuilder()
 
         // Device configuration
@@ -231,11 +231,43 @@ object AwgUapiFormatter {
                 sb.append("persistent_keepalive_interval=").append(it).append('\n')
             }
 
-            for (aip in config.allowedIps) {
+            val filteredAllowed = config.allowedIps.filter { includeIpv6 || !it.contains(":") }
+            if (filteredAllowed.none { !it.contains(":") }) {
+                sb.append("allowed_ip=0.0.0.0/0\n")
+            }
+            for (aip in filteredAllowed) {
                 sb.append("allowed_ip=").append(aip).append('\n')
             }
         }
 
         return sb.toString()
+    }
+
+    data class TunnelStats(
+        val lastHandshakeSec: Long = 0L,
+        val rxBytes: Long = 0L,
+        val txBytes: Long = 0L
+    )
+
+    fun parseUapiStats(uapiText: String?): TunnelStats {
+        if (uapiText.isNullOrBlank()) return TunnelStats()
+        var lastHandshake = 0L
+        var rx = 0L
+        var tx = 0L
+        uapiText.lineSequence().forEach { raw ->
+            val line = raw.trim()
+            when {
+                line.startsWith("last_handshake_time_sec=") -> {
+                    lastHandshake = line.substringAfter('=').toLongOrNull() ?: lastHandshake
+                }
+                line.startsWith("rx_bytes=") -> {
+                    rx = line.substringAfter('=').toLongOrNull() ?: rx
+                }
+                line.startsWith("tx_bytes=") -> {
+                    tx = line.substringAfter('=').toLongOrNull() ?: tx
+                }
+            }
+        }
+        return TunnelStats(lastHandshakeSec = lastHandshake, rxBytes = rx, txBytes = tx)
     }
 }

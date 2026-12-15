@@ -153,21 +153,14 @@ object WarpEndpointOptimizer {
     fun optimizeConfigString(config: String, newEndpoint: String = BEST_DEFAULT_ENDPOINT): String {
         var result = config
 
-        // 1. Replace Endpoint
+        // 1. Replace Endpoint (сохраняя пользовательские Jc/Jmin/Jmax нетронутыми!)
         result = if (result.contains("Endpoint", ignoreCase = true)) {
             result.replace(Regex("""(?m)^\s*Endpoint\s*=\s*.+$"""), "Endpoint = $newEndpoint")
         } else {
             result + "\nEndpoint = $newEndpoint"
         }
 
-        // 2. Upgrade Jc to 7 (TSPU now checks up to 5-6 packets)
-        result = if (result.contains("Jc", ignoreCase = true)) {
-            result.replace(Regex("""(?m)^\s*Jc\s*=\s*\d+"""), "Jc = 7")
-        } else {
-            result
-        }
-
-        // 3. Ensure MTU is 1280
+        // 2. Ensure MTU is 1280
         result = if (result.contains("MTU", ignoreCase = true)) {
             result.replace(Regex("""(?m)^\s*MTU\s*=\s*\d+"""), "MTU = 1280")
         } else {

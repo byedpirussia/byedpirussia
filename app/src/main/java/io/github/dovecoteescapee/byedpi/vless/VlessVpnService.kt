@@ -43,12 +43,19 @@ class VlessVpnService : VpnService() {
         private const val TAG = "VlessVpnService"
         private const val NOTIFICATION_CHANNEL_ID = "vless_vpn_channel"
         private const val FOREGROUND_SERVICE_ID = 3001
-        private const val SOCKS_PORT = 10855
+        const val SOCKS_PORT = 10855
 
         const val ACTION_START = "io.github.dovecoteescapee.byedpi.vless.START"
         const val ACTION_STOP = "io.github.dovecoteescapee.byedpi.vless.STOP"
         const val ACTION_PAUSE = "io.github.dovecoteescapee.byedpi.vless.PAUSE"
         const val ACTION_RESUME = "io.github.dovecoteescapee.byedpi.vless.RESUME"
+        const val ACTION_STATE_BROADCAST = "io.github.dovecoteescapee.byedpi.vless.STATE_CHANGED"
+
+        private const val EXTRA_CONFIG_JSON = "extra_vless_config_json"
+        private const val EXTRA_BLOCK_QUIC = "extra_vless_block_quic"
+        private const val EXTRA_MTU_CLAMP = "extra_vless_mtu_clamp"
+        private const val EXTRA_RUNNING = "extra_vless_running"
+        private const val EXTRA_STATUS = "extra_vless_status"
 
         private val _isRunning = MutableStateFlow(false)
         val isRunning: StateFlow<Boolean> = _isRunning.asStateFlow()
@@ -56,8 +63,45 @@ class VlessVpnService : VpnService() {
         private val _connectionStatus = MutableStateFlow("Отключен")
         val connectionStatus: StateFlow<String> = _connectionStatus.asStateFlow()
 
+        @Volatile
+        private var receiverRegistered = false
+
+        fun ensureStateReceiver(context: Context) {
+            if (receiverRegistered) return
+            synchronized(this) {
+                if (receiverRegistered) return
+                val appCtx = context.applicationContext
+                val receiver = object : android.content.BroadcastReceiver() {
+                    override fun onReceive(ctx: Context?, intent: Intent?) {
+                        if (intent?.action != ACTION_STATE_BROADCAST) return
+                        val running = intent.getBooleanExtra(EXTRA_RUNNING, false)
+                        val status = intent.getStringExtra(EXTRA_STATUS) ?: if (running) "Подключен" else "Отключен"
+                        _isRunning.value = running
+                        _connectionStatus.value = status
+                    }
+                }
+                val filter = android.content.IntentFilter(ACTION_STATE_BROADCAST)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    appCtx.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                } else {
+                    @Suppress("UnspecifiedRegisterReceiverFlag")
+                    appCtx.registerReceiver(receiver, filter)
+                }
+                receiverRegistered = true
+            }
+        }
+
         fun start(context: Context) {
-            val intent = Intent(context, VlessVpnService::class.java).apply { action = ACTION_START }
+            ensureStateReceiver(context)
+            val selected = VlessManager.getSelectedConfig(context)
+            val intent = Intent(context, VlessVpnService::class.java).apply {
+                action = ACTION_START
+                if (selected != null) {
+                    putExtra(EXTRA_CONFIG_JSON, VlessManager.configToJson(selected))
+                }
+                putExtra(EXTRA_BLOCK_QUIC, ExperimentalConfigManager.isBlockQuicEnabled(context))
+                putExtra(EXTRA_MTU_CLAMP, ExperimentalConfigManager.isMtuClampEnabled(context))
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)
             } else {
@@ -66,6 +110,7 @@ class VlessVpnService : VpnService() {
         }
 
         fun stop(context: Context) {
+            ensureStateReceiver(context)
             val intent = Intent(context, VlessVpnService::class.java).apply { action = ACTION_STOP }
             context.startService(intent)
         }
@@ -86,9 +131,22 @@ class VlessVpnService : VpnService() {
         }
     }
 
+    private fun publishState(running: Boolean, status: String) {
+        _isRunning.value = running
+        _connectionStatus.value = status
+        try {
+            sendBroadcast(
+                Intent(ACTION_STATE_BROADCAST)
+                    .setPackage(packageName)
+                    .putExtra(EXTRA_RUNNING, running)
+                    .putExtra(EXTRA_STATUS, status)
+            )
+        } catch (_: Exception) {}
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_START -> startVless()
+            ACTION_START -> startVless(intent)
             ACTION_STOP -> stopVless()
             ACTION_PAUSE -> pauseVless()
             ACTION_RESUME -> resumeVless()
@@ -96,22 +154,28 @@ class VlessVpnService : VpnService() {
         return START_NOT_STICKY
     }
 
-    private fun startVless() {
+    private fun startVless(intent: Intent?) {
+        val configJson = intent?.getStringExtra(EXTRA_CONFIG_JSON)
+        val isBlockQuicExtra = intent?.getBooleanExtra(EXTRA_BLOCK_QUIC, false)
+        val isMtuClampExtra = intent?.getBooleanExtra(EXTRA_MTU_CLAMP, false)
         serviceScope.launch {
             coreMutex.withLock {
                 if (_isRunning.value) return@withLock
                 try {
-                    val activeConfig = VlessManager.getSelectedConfig(this@VlessVpnService)
+                    VlessManager.invalidateCache()
+                    val activeConfig = (configJson?.let { VlessManager.configFromJson(it) })
+                        ?: VlessManager.getSelectedConfig(this@VlessVpnService)
                     if (activeConfig == null) {
                         Log.e(TAG, "No active VLESS profile selected")
+                        publishState(false, "Нет выбранного сервера")
                         stopSelf()
                         return@withLock
                     }
 
-                    _connectionStatus.value = "Подключение к ${activeConfig.name}..."
+                    publishState(false, "Подключение к ${activeConfig.name}...")
                     startForegroundNotification("Подключение к ${activeConfig.name}...")
 
-                    val isBlockQuic = ExperimentalConfigManager.isBlockQuicEnabled(this@VlessVpnService)
+                    val isBlockQuic = isBlockQuicExtra ?: ExperimentalConfigManager.isBlockQuicEnabled(this@VlessVpnService)
                     Log.i(TAG, "Starting VlessCore: id=${activeConfig.id}, proto=${activeConfig.protocol}, addr=${activeConfig.address}:${activeConfig.port}")
                     VlessCoreImpl.start(activeConfig, SOCKS_PORT, isBlockQuic)
 
@@ -125,7 +189,7 @@ class VlessVpnService : VpnService() {
                         }
                     }
 
-                    val mtu = if (ExperimentalConfigManager.isMtuClampEnabled(this@VlessVpnService)) 1280 else 1500
+                    val mtu = if (isMtuClampExtra ?: ExperimentalConfigManager.isMtuClampEnabled(this@VlessVpnService)) 1280 else 1500
                     val builder = Builder()
                         .setSession("VLESS: ${activeConfig.name}")
                         .addAddress("10.0.0.2", 30)
@@ -169,13 +233,11 @@ class VlessVpnService : VpnService() {
                     TProxyService.TProxyStartService(configFile.absolutePath, pfd.fd)
                     Log.i(TAG, "hev-socks5-tunnel started: mtu=$mtu, udp=$udpMode, port=$SOCKS_PORT")
 
-                    _isRunning.value = true
-                    _connectionStatus.value = "Подключен (${activeConfig.name})"
+                    publishState(true, "Подключен (${activeConfig.name})")
                     updateNotification("🟢 Подключен: ${activeConfig.name}")
                 } catch (e: Exception) {
                     Log.e(TAG, "Error starting VlessVpnService", e)
-                    _isRunning.value = false
-                    _connectionStatus.value = "Ошибка: ${e.message}"
+                    publishState(false, "Ошибка: ${e.message}")
                     withContext(Dispatchers.Main) {
                         Toast.makeText(applicationContext, "Ошибка VLESS: ${e.message}", Toast.LENGTH_LONG).show()
                     }
@@ -191,8 +253,7 @@ class VlessVpnService : VpnService() {
         serviceScope.launch {
             coreMutex.withLock {
                 cleanupInternal()
-                _isRunning.value = false
-                _connectionStatus.value = "Остановлен"
+                publishState(false, "Остановлен")
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             }
@@ -203,7 +264,7 @@ class VlessVpnService : VpnService() {
         if (isPaused) return
         isPaused = true
         try { TProxyService.TProxyStopService() } catch (_: Exception) {}
-        _connectionStatus.value = "Пауза"
+        publishState(true, "Пауза")
         updateNotification("⏸️ VLESS на паузе")
     }
 
@@ -215,7 +276,7 @@ class VlessVpnService : VpnService() {
         if (configFile.exists()) {
             try { TProxyService.TProxyStartService(configFile.absolutePath, fd) } catch (_: Exception) {}
         }
-        _connectionStatus.value = "Подключен"
+        publishState(true, "Подключен")
         updateNotification("🟢 VLESS возобновлён")
     }
 
@@ -231,8 +292,7 @@ class VlessVpnService : VpnService() {
         super.onDestroy()
         cleanupInternal()
         serviceScope.cancel()
-        _isRunning.value = false
-        _connectionStatus.value = "Остановлен"
+        publishState(false, "Остановлен")
     }
 
     override fun onRevoke() {

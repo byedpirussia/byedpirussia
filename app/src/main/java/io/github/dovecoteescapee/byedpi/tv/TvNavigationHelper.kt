@@ -37,7 +37,7 @@ object TvNavigationHelper {
         val normalStrokeColor = card.strokeColorStateList
         val normalElevation = card.cardElevation
         val focusedStrokeWidth = (3f * context.resources.displayMetrics.density).toInt()
-        val primaryColor = MaterialColors.getColor(card, com.google.android.material.R.attr.colorPrimary)
+        val primaryColor = MaterialColors.getColor(card, androidx.appcompat.R.attr.colorPrimary)
 
         card.isFocusable = true
         card.isClickable = true

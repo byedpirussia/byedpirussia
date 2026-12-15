@@ -22,6 +22,9 @@ import io.github.dovecoteescapee.byedpi.tgproxy.TgWsProxyService
 import io.github.dovecoteescapee.byedpi.utility.applyAccentTheme
 import io.github.dovecoteescapee.byedpi.warp.WarpConfigManager
 import io.github.dovecoteescapee.byedpi.warp.WarpGenerator
+import io.github.dovecoteescapee.byedpi.warp.WarpVpnService
+import io.github.dovecoteescapee.byedpi.warp.loader.WarpLoaderManager
+import io.github.dovecoteescapee.byedpi.warp.loader.WarpLoaderVersion
 import kotlinx.coroutines.launch
 
 class UnifiedSettingsActivity : BaseActivity() {
@@ -56,6 +59,14 @@ class UnifiedSettingsActivity : BaseActivity() {
             binding.sectionOther.visibility = if (id == R.id.chip_cat_other) View.VISIBLE else View.GONE
         }
 
+        if (intent?.getStringExtra("open_tab") == "awg") {
+            binding.chipCatAwg.isChecked = true
+        }
+
+        binding.btnWarpSelectLoader.setOnClickListener {
+            showWarpLoaderSelectorDialog()
+        }
+
         binding.btnOpenCoreSettings.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
@@ -63,15 +74,53 @@ class UnifiedSettingsActivity : BaseActivity() {
             showByeDpiToolsDialog()
         }
 
+        binding.btnWarpNotWorking.setOnClickListener {
+            val loader = WarpLoaderManager.getActiveLoader(this)
+            if (!loader.capabilities.supportsJunkPresets) {
+                Toast.makeText(this, "Пресеты Jc не поддерживаются в загрузчике v${loader.versionName}", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val (idx, preset) = WarpConfigManager.cycleNextJunkPreset(this)
+            val total = WarpConfigManager.JUNK_PRESETS.size
+            updateWarpPresetInfo()
+            renderWarpTunnelsList()
+            val reconnectMsg = if (WarpVpnService.isRunning.value) " Переподключаю..." else ""
+            Toast.makeText(
+                this,
+                "Пресет ${idx + 1}/$total: ${preset.name} (Jc=${preset.jc}, Jmin=${preset.jmin}, Jmax=${preset.jmax}).$reconnectMsg",
+                Toast.LENGTH_LONG
+            ).show()
+            restartWarpIfRunning()
+        }
+
+        binding.btnWarpChoosePreset.setOnClickListener {
+            val loader = WarpLoaderManager.getActiveLoader(this)
+            if (!loader.capabilities.supportsJunkPresets) {
+                Toast.makeText(this, "Выбор пресетов Jc не поддерживается в загрузчике v${loader.versionName}", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            showWarpJunkPresetsDialog()
+        }
+
         binding.btnAwgGenLocal.setOnClickListener {
+            val loader = WarpLoaderManager.getActiveLoader(this)
+            if (!loader.capabilities.supportsLocalAwgGen) {
+                Toast.makeText(this, "Локальный генератор не поддерживается в загрузчике v${loader.versionName}", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val prefs = getSharedPreferences("io.github.dovecoteescapee.byedpi_preferences", MODE_PRIVATE)
+            val socksPort = prefs.getString("byedpi_proxy_port", "1080")?.toIntOrNull() ?: 1080
             binding.btnAwgGenLocal.isEnabled = false
             lifecycleScope.launch {
-                val res = WarpGenerator.generateLocalAwgConfig(1080)
+                val res = WarpGenerator.generateLocalAwgConfig(socksPort)
                 binding.btnAwgGenLocal.isEnabled = true
                 res.onSuccess { conf ->
                     WarpConfigManager.saveConfig(this@UnifiedSettingsActivity, conf)
-                    WarpConfigManager.addWarpToHistory(this@UnifiedSettingsActivity, conf, "Вручную (локально)")
+                    WarpConfigManager.addWarpToHistory(this@UnifiedSettingsActivity, conf, "Локально")
+                    updateWarpPresetInfo()
+                    renderWarpTunnelsList()
                     Toast.makeText(this@UnifiedSettingsActivity, "Локальный WARP сгенерирован!", Toast.LENGTH_SHORT).show()
+                    restartWarpIfRunning()
                 }.onFailure { err ->
                     Toast.makeText(this@UnifiedSettingsActivity, err.message ?: "Ошибка", Toast.LENGTH_LONG).show()
                 }
@@ -86,12 +135,19 @@ class UnifiedSettingsActivity : BaseActivity() {
                 res.onSuccess { profile ->
                     val conf = profile.toAmneziaWgConfig()
                     WarpConfigManager.saveConfig(this@UnifiedSettingsActivity, conf)
-                    WarpConfigManager.addWarpToHistory(this@UnifiedSettingsActivity, conf, "Вручную")
+                    WarpConfigManager.addWarpToHistory(this@UnifiedSettingsActivity, conf, "API")
+                    updateWarpPresetInfo()
+                    renderWarpTunnelsList()
                     Toast.makeText(this@UnifiedSettingsActivity, "Новый WARP сгенерирован!", Toast.LENGTH_SHORT).show()
+                    restartWarpIfRunning()
                 }.onFailure { err ->
                     Toast.makeText(this@UnifiedSettingsActivity, err.message ?: "Ошибка", Toast.LENGTH_LONG).show()
                 }
             }
+        }
+
+        binding.btnAwgImport.setOnClickListener {
+            showImportWarpDialog()
         }
 
         binding.btnAwgMore.setOnClickListener {
@@ -223,7 +279,7 @@ class UnifiedSettingsActivity : BaseActivity() {
             }
             sv.addView(tv)
             MaterialAlertDialogBuilder(this)
-                .setTitle("📖 Инструкция (1.7.1 beta1)")
+                .setTitle("📖 Инструкция (1.7.3)")
                 .setView(sv)
                 .setPositiveButton("Понятно", null)
                 .show()
@@ -262,15 +318,195 @@ class UnifiedSettingsActivity : BaseActivity() {
                 .show()
         }
 
+        updateWarpPresetInfo()
         renderWarpTunnelsList()
     }
 
+    override fun onResume() {
+        super.onResume()
+        updateWarpPresetInfo()
+        renderWarpTunnelsList()
+    }
+
+    private fun restartWarpIfRunning() {
+        if (!WarpVpnService.isRunning.value) return
+        lifecycleScope.launch {
+            WarpVpnService.restartSafely(this@UnifiedSettingsActivity)
+        }
+    }
+
+    private fun showWarpLoaderSelectorDialog() {
+        val versions = WarpLoaderVersion.entries.toTypedArray()
+        val current = WarpLoaderManager.getActiveLoader(this)
+        val checkedIdx = versions.indexOf(current).coerceAtLeast(0)
+        val labels = versions.map { v ->
+            "v${v.versionName} — ${v.shortDescription}"
+        }.toTypedArray()
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Выбор загрузчика WARP")
+            .setSingleChoiceItems(labels, checkedIdx) { dialog, which ->
+                val chosen = versions[which]
+                if (chosen != current) {
+                    lifecycleScope.launch {
+                        val wasRunning = WarpVpnService.isRunning.value
+                        if (wasRunning) {
+                            WarpVpnService.stopAndAwait(this@UnifiedSettingsActivity)
+                        }
+                        WarpConfigManager.switchLoader(this@UnifiedSettingsActivity, chosen)
+                        updateWarpPresetInfo()
+                        renderWarpTunnelsList()
+                        Toast.makeText(
+                            this@UnifiedSettingsActivity,
+                            if (wasRunning) "Загрузчик v${chosen.versionName} выбран (туннель остановлен)" else "Загрузчик WARP: v${chosen.versionName}",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+                dialog.dismiss()
+            }
+            .setNegativeButton("Закрыть", null)
+            .show()
+    }
+
+    private fun updateWarpPresetInfo() {
+        val loader = WarpLoaderManager.getActiveLoader(this)
+        val caps = loader.capabilities
+
+        binding.tvWarpLoaderTitle.text = "Версия ${loader.versionName}"
+        binding.tvWarpLoaderDesc.text = loader.shortDescription
+
+        // Индикация неподдерживаемых функций для выбранного загрузчика
+        binding.cardWarpPresets.alpha = if (caps.supportsJunkPresets) 1.0f else 0.48f
+        binding.btnAwgGenLocal.alpha = if (caps.supportsLocalAwgGen) 1.0f else 0.45f
+        binding.btnAwgGenLocal.text = if (caps.supportsLocalAwgGen) "Локальный WARP" else "Локальный (нет в v${loader.versionName})"
+
+        val (jc, jmin, jmax) = WarpConfigManager.extractJunkParams(WarpConfigManager.currentConfig.value)
+        if (!caps.supportsJunkPresets) {
+            binding.tvWarpActivePreset.text = "Не поддерживается в загрузчике v${loader.versionName} (текущий конфиг: Jc=$jc, Jmin=$jmin, Jmax=$jmax)"
+        } else {
+            val presets = WarpConfigManager.JUNK_PRESETS
+            val idx = presets.indexOfFirst { it.jc == jc && it.jmin == jmin && it.jmax == jmax }
+            binding.tvWarpActivePreset.text = if (idx >= 0) {
+                val preset = presets[idx]
+                "Пресет #${idx + 1}/${presets.size}: ${preset.name} • Jc=$jc, Jmin=$jmin, Jmax=$jmax"
+            } else {
+                "Свои параметры • Jc=$jc, Jmin=$jmin, Jmax=$jmax"
+            }
+        }
+    }
+
+    private fun showWarpJunkPresetsDialog() {
+        val presets = WarpConfigManager.JUNK_PRESETS
+        val currentIdx = WarpConfigManager.getCurrentJunkPresetIndex(this)
+        val labels = presets.mapIndexed { idx, p ->
+            "#${idx + 1} ${p.name} (Jc=${p.jc}, Jmin=${p.jmin}, Jmax=${p.jmax}) — ${p.description}"
+        }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Пресеты WARP (Jc / Jmin / Jmax)")
+            .setSingleChoiceItems(labels, currentIdx) { dialog, which ->
+                val preset = WarpConfigManager.applyJunkPreset(this, which)
+                updateWarpPresetInfo()
+                renderWarpTunnelsList()
+                val reconnectMsg = if (WarpVpnService.isRunning.value) " Переподключаю..." else ""
+                Toast.makeText(
+                    this,
+                    "Выбран пресет #${which + 1}: ${preset.name}.$reconnectMsg",
+                    Toast.LENGTH_SHORT
+                ).show()
+                restartWarpIfRunning()
+                dialog.dismiss()
+            }
+            .setNegativeButton("Закрыть", null)
+            .show()
+    }
+
+    private fun showImportWarpDialog() {
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val container = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, pad / 2)
+        }
+        val et = com.google.android.material.textfield.TextInputEditText(this).apply {
+            hint = "[Interface]\nPrivateKey = ...\n..."
+            minLines = 5
+            maxLines = 12
+            gravity = android.view.Gravity.TOP or android.view.Gravity.START
+        }
+        container.addView(et)
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Импорт конфига WARP")
+            .setView(container)
+            .setPositiveButton("Сохранить") { _, _ ->
+                val txt = et.text?.toString()?.trim().orEmpty()
+                if (txt.contains("[Interface]")) {
+                    WarpConfigManager.saveConfig(this, txt)
+                    WarpConfigManager.addWarpToHistory(this, txt, "Импорт")
+                    updateWarpPresetInfo()
+                    renderWarpTunnelsList()
+                    Toast.makeText(this, "Конфиг импортирован!", Toast.LENGTH_SHORT).show()
+                    restartWarpIfRunning()
+                } else {
+                    Toast.makeText(this, "Неверный формат конфига (нет [Interface])", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
+    }
+
+    private fun showEditWarpEntryDialog(index: Int, entry: WarpConfigManager.SavedWarpEntry) {
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val container = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, pad / 2)
+        }
+        val et = com.google.android.material.textfield.TextInputEditText(this).apply {
+            setText(entry.config)
+            textSize = 12f
+            typeface = android.graphics.Typeface.MONOSPACE
+            minLines = 8
+            maxLines = 14
+            gravity = android.view.Gravity.TOP or android.view.Gravity.START
+        }
+        container.addView(et)
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Редактировать WARP #${index + 1}")
+            .setView(container)
+            .setPositiveButton("Сохранить") { _, _ ->
+                val txt = et.text?.toString()?.trim().orEmpty()
+                if (txt.contains("[Interface]")) {
+                    WarpConfigManager.updateHistoryEntry(this, index, txt)
+                    updateWarpPresetInfo()
+                    renderWarpTunnelsList()
+                    Toast.makeText(this, "Конфиг обновлён", Toast.LENGTH_SHORT).show()
+                    val activeKey = WarpConfigManager.extractPrivateKey(WarpConfigManager.currentConfig.value)
+                    if (activeKey.isNotBlank() && activeKey == WarpConfigManager.extractPrivateKey(txt)) {
+                        restartWarpIfRunning()
+                    }
+                } else {
+                    Toast.makeText(this, "Неверный формат конфига", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
+    }
+
     private fun renderWarpTunnelsList() {
+        WarpConfigManager.ensureCurrentInHistory(this)
         val container = binding.warpTunnelsList
         container.removeAllViews()
         val history = WarpConfigManager.getWarpHistory(this)
         val currentConf = WarpConfigManager.currentConfig.value
+        val currentKey = WarpConfigManager.extractPrivateKey(currentConf)
         val accent = io.github.dovecoteescapee.byedpi.utility.AppearanceManager.getAccentColor(this)
+        val density = resources.displayMetrics.density
+
+        binding.tvWarpTunnelsCount.text = "${history.size}"
+        binding.tvWarpTunnelsCount.background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = 12 * density
+            setColor((accent and 0x00FFFFFF) or 0x22000000)
+        }
+        binding.tvWarpTunnelsCount.setTextColor(accent)
 
         if (history.isEmpty()) {
             val emptyTv = android.widget.TextView(this).apply {
@@ -283,40 +519,195 @@ class UnifiedSettingsActivity : BaseActivity() {
         }
 
         val sdf = java.text.SimpleDateFormat("dd.MM HH:mm", java.util.Locale.getDefault())
-        val padV = (10 * resources.displayMetrics.density).toInt()
-        val dotSize = (10 * resources.displayMetrics.density).toInt()
 
-        history.forEach { entry ->
-            val isActive = entry.config == currentConf
-            val row = android.widget.LinearLayout(this).apply {
-                orientation = android.widget.LinearLayout.HORIZONTAL
-                gravity = android.view.Gravity.CENTER_VERTICAL
-                setPadding(0, padV, 0, padV)
-                setOnClickListener {
-                    WarpConfigManager.saveConfig(this@UnifiedSettingsActivity, entry.config)
-                    renderWarpTunnelsList()
-                    Toast.makeText(this@UnifiedSettingsActivity, "Туннель переключён!", Toast.LENGTH_SHORT).show()
+        history.forEachIndexed { index, entry ->
+            val entryKey = WarpConfigManager.extractPrivateKey(entry.config)
+            val isActive = if (currentKey.isNotBlank() && entryKey.isNotBlank()) {
+                entryKey == currentKey
+            } else {
+                entry.config.trim() == currentConf.trim()
+            }
+
+            val card = com.google.android.material.card.MaterialCardView(this).apply {
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    if (index < history.lastIndex) bottomMargin = (10 * density).toInt()
+                }
+                radius = 16 * density
+                cardElevation = 0f
+                strokeWidth = ((if (isActive) 2 else 1) * density).toInt()
+                strokeColor = if (isActive) accent else 0x33888888
+                setCardBackgroundColor(
+                    if (isActive) ((accent and 0x00FFFFFF) or 0x12000000) else android.graphics.Color.TRANSPARENT
+                )
+                if (!isActive) {
+                    setOnClickListener {
+                        WarpConfigManager.saveConfig(this@UnifiedSettingsActivity, entry.config)
+                        updateWarpPresetInfo()
+                        renderWarpTunnelsList()
+                        Toast.makeText(this@UnifiedSettingsActivity, "Туннель #${index + 1} активирован", Toast.LENGTH_SHORT).show()
+                        restartWarpIfRunning()
+                    }
                 }
             }
+
+            val inner = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                val p = (14 * density).toInt()
+                setPadding(p, p, p, p)
+            }
+
+            // Строка 1: заголовок + бейдж "Активен"
+            val headerRow = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+            }
+            val dotSize = (10 * density).toInt()
             val dot = View(this).apply {
                 layoutParams = android.widget.LinearLayout.LayoutParams(dotSize, dotSize).apply {
-                    marginEnd = (12 * resources.displayMetrics.density).toInt()
+                    marginEnd = (10 * density).toInt()
                 }
                 background = android.graphics.drawable.GradientDrawable().apply {
                     shape = android.graphics.drawable.GradientDrawable.OVAL
                     setColor(if (isActive) accent else 0xFF888888.toInt())
                 }
             }
-            val time = if (entry.timestampMs > 0) sdf.format(java.util.Date(entry.timestampMs)) else "—"
-            val ep = WarpConfigManager.extractEndpoint(entry.config)
-            val tv = android.widget.TextView(this).apply {
-                text = "$ep  •  $time (${entry.source})"
-                textSize = 14f
-                if (isActive) setTypeface(typeface, android.graphics.Typeface.BOLD)
+            val titleTv = android.widget.TextView(this).apply {
+                layoutParams = android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                text = "WARP #${index + 1} • ${entry.source}"
+                textSize = 15f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
             }
-            row.addView(dot)
-            row.addView(tv)
-            container.addView(row)
+            headerRow.addView(dot)
+            headerRow.addView(titleTv)
+
+            if (isActive) {
+                val badgeTv = android.widget.TextView(this).apply {
+                    text = "Активен"
+                    textSize = 11f
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
+                    setTextColor(accent)
+                    setPadding((8 * density).toInt(), (3 * density).toInt(), (8 * density).toInt(), (3 * density).toInt())
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        cornerRadius = 10 * density
+                        setColor((accent and 0x00FFFFFF) or 0x24000000)
+                    }
+                }
+                headerRow.addView(badgeTv)
+            }
+
+            // Строка 2: метаданные (endpoint, Jc/Jmin/Jmax, ключ, время)
+            val ep = WarpConfigManager.extractEndpoint(entry.config)
+            val (jc, jmin, jmax) = WarpConfigManager.extractJunkParams(entry.config)
+            val maskedKey = if (entryKey.length > 10) {
+                "${entryKey.take(6)}…${entryKey.takeLast(4)}"
+            } else {
+                entryKey.ifBlank { "—" }
+            }
+            val time = if (entry.timestampMs > 0) sdf.format(java.util.Date(entry.timestampMs)) else "—"
+
+            val metaTv = android.widget.TextView(this).apply {
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    topMargin = (6 * density).toInt()
+                    bottomMargin = (10 * density).toInt()
+                }
+                text = "$ep  •  Jc=$jc Jmin=$jmin Jmax=$jmax\nКлюч: $maskedKey  •  $time"
+                textSize = 12f
+                alpha = 0.78f
+                setLineSpacing(0f, 1.2f)
+            }
+
+            // Строка 3: кнопки действий
+            val actionsScroll = android.widget.HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+            }
+            val actionsRow = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+            }
+
+            fun makeActionButton(label: String, isPrimary: Boolean, enabled: Boolean = true, onClick: () -> Unit): com.google.android.material.button.MaterialButton {
+                val styleAttr = if (isPrimary) {
+                    com.google.android.material.R.attr.materialButtonStyle
+                } else {
+                    com.google.android.material.R.attr.materialButtonOutlinedStyle
+                }
+                return com.google.android.material.button.MaterialButton(this, null, styleAttr).apply {
+                    layoutParams = android.widget.LinearLayout.LayoutParams(
+                        android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                        android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply {
+                        marginEnd = (6 * density).toInt()
+                    }
+                    text = label
+                    textSize = 12f
+                    isAllCaps = false
+                    this.isEnabled = enabled
+                    minHeight = (36 * density).toInt()
+                    insetTop = 0
+                    insetBottom = 0
+                    cornerRadius = (12 * density).toInt()
+                    setOnClickListener { onClick() }
+                }
+            }
+
+            val btnSelect = makeActionButton(
+                label = if (isActive) "Подключён ✓" else "Выбрать",
+                isPrimary = true,
+                enabled = !isActive
+            ) {
+                WarpConfigManager.saveConfig(this, entry.config)
+                updateWarpPresetInfo()
+                renderWarpTunnelsList()
+                Toast.makeText(this, "Туннель #${index + 1} активирован", Toast.LENGTH_SHORT).show()
+                restartWarpIfRunning()
+            }
+
+            val btnCopy = makeActionButton("Копировать", isPrimary = false) {
+                val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("WARP Config", entry.config))
+                Toast.makeText(this, "Конфиг скопирован", Toast.LENGTH_SHORT).show()
+            }
+
+            val btnEdit = makeActionButton("Ред.", isPrimary = false) {
+                showEditWarpEntryDialog(index, entry)
+            }
+
+            val btnDelete = makeActionButton("Удалить", isPrimary = false, enabled = history.size > 1) {
+                MaterialAlertDialogBuilder(this)
+                    .setTitle("Удалить туннель #${index + 1}?")
+                    .setMessage("${entry.source} ($ep)")
+                    .setPositiveButton("Удалить") { _, _ ->
+                        WarpConfigManager.deleteWarpFromHistory(this, index)
+                        val updatedHistory = WarpConfigManager.getWarpHistory(this)
+                        if (isActive && updatedHistory.isNotEmpty()) {
+                            WarpConfigManager.saveConfig(this, updatedHistory.first().config)
+                            restartWarpIfRunning()
+                        }
+                        updateWarpPresetInfo()
+                        renderWarpTunnelsList()
+                        Toast.makeText(this, "Туннель удалён", Toast.LENGTH_SHORT).show()
+                    }
+                    .setNegativeButton("Отмена", null)
+                    .show()
+            }
+
+            actionsRow.addView(btnSelect)
+            actionsRow.addView(btnCopy)
+            actionsRow.addView(btnEdit)
+            actionsRow.addView(btnDelete)
+            actionsScroll.addView(actionsRow)
+
+            inner.addView(headerRow)
+            inner.addView(metaTv)
+            inner.addView(actionsScroll)
+            card.addView(inner)
+            container.addView(card)
         }
     }
 
@@ -638,29 +1029,48 @@ class UnifiedSettingsActivity : BaseActivity() {
     }
 
     private fun showAwgToolsDialog() {
-        val failoverState = if (WarpConfigManager.isAutoFailoverEnabled(this)) "Вкл" else "Выкл"
-        val autoGenState = if (WarpConfigManager.isAutoGen24hEnabled(this)) "Вкл" else "Выкл"
+        val loader = WarpLoaderManager.getActiveLoader(this)
+        val caps = loader.capabilities
+        val failoverState = if (!caps.supportsAutoFailoverToggle) {
+            "не поддерживается (v${loader.versionName})"
+        } else if (WarpConfigManager.isAutoFailoverEnabled(this)) "Вкл" else "Выкл"
+        val autoGenState = if (!caps.supportsAutoGen24h) {
+            "не поддерживается (v${loader.versionName})"
+        } else if (WarpConfigManager.isAutoGen24hEnabled(this)) "Вкл" else "Выкл"
+        val masqueLabel = if (caps.supportsMasque) {
+            "Сгенерировать WARP MASQUE"
+        } else {
+            "Сгенерировать WARP MASQUE (не поддерживается в v${loader.versionName})"
+        }
         val items = arrayOf(
             "Список конфигов WARP (выбрать)",
             "Автогенерация каждые 24ч: $autoGenState",
             "Автосмена узлов: $failoverState",
             "Подобрать лучший узел WARP",
-            "Сгенерировать WARP MASQUE",
+            masqueLabel,
             "Открыть конфиг в AmneziaWG",
             "Импортировать конфиг WARP (вставить)",
             "Копировать текущий конфиг WARP"
         )
         com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle("Инструменты AWG 3.1 / WARP")
+            .setTitle("Инструменты WARP v${loader.versionName}")
             .setItems(items) { _, which ->
                 when (which) {
                     0 -> showWarpHistoryDialog()
                     1 -> {
+                        if (!caps.supportsAutoGen24h) {
+                            Toast.makeText(this, "Автогенерация 24ч не поддерживается в загрузчике v${loader.versionName}", Toast.LENGTH_SHORT).show()
+                            return@setItems
+                        }
                         val next = !WarpConfigManager.isAutoGen24hEnabled(this)
                         WarpConfigManager.setAutoGen24hEnabled(this, next)
                         Toast.makeText(this, if (next) "Автогенерация 24ч включена" else "Автогенерация 24ч отключена", Toast.LENGTH_SHORT).show()
                     }
                     2 -> {
+                        if (!caps.supportsAutoFailoverToggle) {
+                            Toast.makeText(this, "Переключатель автосмены узлов не поддерживается в загрузчике v${loader.versionName}", Toast.LENGTH_SHORT).show()
+                            return@setItems
+                        }
                         val next = !WarpConfigManager.isAutoFailoverEnabled(this)
                         WarpConfigManager.setAutoFailoverEnabled(this, next)
                         Toast.makeText(this, if (next) "Автосмена узлов включена" else "Автосмена узлов отключена", Toast.LENGTH_SHORT).show()
@@ -674,10 +1084,15 @@ class UnifiedSettingsActivity : BaseActivity() {
                                 best.first
                             )
                             WarpConfigManager.saveConfig(this@UnifiedSettingsActivity, updated)
+                            renderWarpTunnelsList()
                             Toast.makeText(this@UnifiedSettingsActivity, "Выбран узел: ${best.first} (${best.second}ms)", Toast.LENGTH_SHORT).show()
                         }
                     }
                     4 -> {
+                        if (!caps.supportsMasque) {
+                            Toast.makeText(this, "WARP MASQUE не поддерживается в загрузчике v${loader.versionName}", Toast.LENGTH_SHORT).show()
+                            return@setItems
+                        }
                         Toast.makeText(this, "Генерация MASQUE...", Toast.LENGTH_SHORT).show()
                         lifecycleScope.launch {
                             val res = WarpGenerator.generateMasqueConfig()
@@ -696,26 +1111,7 @@ class UnifiedSettingsActivity : BaseActivity() {
                         }
                         startActivity(Intent.createChooser(sendIntent, "Открыть конфиг WARP"))
                     }
-                    6 -> {
-                        val et = android.widget.EditText(this).apply {
-                            hint = "Вставьте текст конфига [Interface]..."
-                        }
-                        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-                            .setTitle("Импорт конфига WARP")
-                            .setView(et)
-                            .setPositiveButton("Сохранить") { _, _ ->
-                                val txt = et.text.toString().trim()
-                                if (txt.contains("[Interface]")) {
-                                    WarpConfigManager.saveConfig(this, txt)
-                                    WarpConfigManager.addWarpToHistory(this, txt, "Импорт")
-                                    Toast.makeText(this, "Конфиг импортирован!", Toast.LENGTH_SHORT).show()
-                                } else {
-                                    Toast.makeText(this, "Неверный формат конфига", Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                            .setNegativeButton("Отмена", null)
-                            .show()
-                    }
+                    6 -> showImportWarpDialog()
                     7 -> {
                         val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                         clipboard.setPrimaryClip(android.content.ClipData.newPlainText("WARP Config", WarpConfigManager.currentConfig.value))
@@ -743,7 +1139,10 @@ class UnifiedSettingsActivity : BaseActivity() {
             .setTitle("Сохранённые конфиги WARP")
             .setItems(labels) { _, idx ->
                 WarpConfigManager.saveConfig(this, history[idx].config)
+                updateWarpPresetInfo()
+                renderWarpTunnelsList()
                 Toast.makeText(this, "Конфиг переключён!", Toast.LENGTH_SHORT).show()
+                restartWarpIfRunning()
             }
             .setNegativeButton("Закрыть", null)
             .show()
