@@ -1,12 +1,12 @@
 # ByeDPI Россия
 
-Android-приложение для обхода блокировок и восстановления доступа к сайтам, мессенджерам и сервисам. Объединяет **Cloudflare WARP (AmneziaWG / MASQUE)**, **ByeDPI**, **VLESS / Xray / Sing-Box** и встроенный **Telegram MTProto Proxy** в одном интерфейсе Material 3 Expressive.
+**ByeDPI Россия** — бесплатный Android-клиент с открытым исходным кодом для диагностики сети, локальной обработки трафика и работы с туннельными протоколами. Приложение объединяет в одном современном интерфейсе **Material 3 Expressive** сразу четыре независимых инструмента: **Cloudflare WARP** (AmneziaWG 3.1 / MASQUE с 6 версиями загрузчиков), **ByeDPI** (32 стратегии + конструктор), **VLESS / Xray / Sing-Box** (Reality, Trojan, Shadowsocks, VMess, Hysteria 2 с поддержкой подписок) и встроенный **Telegram MTProto Proxy**. Также есть встроенная проверка скорости, раздельное туннелирование с авто-исключением российских сервисов и банков, режим для Android TV, кастомизация и OTA-обновления.
 
 [![Release v1.7.3](https://img.shields.io/badge/Release-v1.7.3-5c6eff?style=for-the-badge&logo=github&logoColor=white)](https://github.com/byedpirussia/byedpirussia/releases/tag/v1.7.3)
 [![Telegram](https://img.shields.io/badge/Telegram-@ByedpiRussia-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/ByedpiRussia)
 [![License: MIT](https://img.shields.io/badge/License-MIT-34a853?style=for-the-badge)](LICENSE)
 
-> **Отказ от ответственности (Disclaimer):** ПО распространяется исключительно в ознакомительных и исследовательских целях. Разработчики не предоставляют собственные прокси-серверы, не собирают трафик и не несут ответственности за действия пользователей.
+> **Отказ от ответственности (Disclaimer):** Данное ПО распространяется исключительно в ознакомительных и исследовательских целях. Разработчики не предоставляют собственные прокси-серверы, не собирают трафик и не несут ответственности за действия пользователей. **Пользователь самостоятельно несёт полную ответственность за использование приложения и соблюдение местного законодательства своей страны.**
 
 ---
 
