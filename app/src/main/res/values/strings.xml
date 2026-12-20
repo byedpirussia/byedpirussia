@@ -429,8 +429,45 @@
     <string name="adv_experimental_active">Активно опций: %1$d (Экономия, QUIC, MTU и др.)</string>
     <string name="adv_kernel_title">Параметры ядра и прокси</string>
     <string name="adv_kernel_subtitle">IP-адрес, порты, DNS, размеры буфера и TTL</string>
-    <string name="nav_home">Home</string>
-    <string name="nav_settings">Settings</string>
-    <string name="nav_core">Core</string>
-    <string name="nav_appearance">Appearance</string>
+    <string name="nav_home">Главная</string>
+    <string name="nav_settings">Настройки</string>
+    <string name="nav_core">Ядро</string>
+    <string name="nav_appearance">Оформление</string>
+
+    <!-- v1.7.4 Clean Home M3 Expressive & SpeedTest -->
+    <string name="home_tap_to_connect">Нажмите на щит для подключения</string>
+    <string name="home_tap_to_disconnect">Нажмите на щит для отключения</string>
+    <string name="home_tap_to_connect_winter">Нажмите на ёлку для подключения</string>
+    <string name="home_tap_to_disconnect_winter">Нажмите на ёлку для отключения</string>
+    <string name="home_connecting">Подключение…</string>
+    <string name="home_mode_hint_warp">Полный VPN-туннель через Cloudflare</string>
+    <string name="home_mode_hint_byedpi">Локальный обход без VPN (YouTube, Discord)</string>
+    <string name="home_mode_hint_vless">Подключение через ваш сервер или подписку</string>
+    <string name="home_mode_hint_tg">Локальный прокси только для Telegram</string>
+    <string name="home_warp_loader_label">Загрузчик WARP</string>
+    <string name="home_warp_config_label">Конфиг</string>
+    <string name="home_warp_config_count">%1$s (%2$d в списке)</string>
+    <string name="home_warp_protocol_label">Протокол</string>
+    <string name="home_warp_only_awg">Только AWG в v%1$s</string>
+    <string name="home_warp_not_working_btn">Не работает WARP? Нажми сюда!</string>
+    <string name="home_warp_preset_unavailable">Недоступно в загрузчике v%1$s</string>
+    <string name="home_warp_subtitle_loader">WARP • загрузчик %1$s</string>
+    <string name="home_byedpi_strategy_label">Стратегия</string>
+    <string name="home_byedpi_constructor_btn">Конструктор и подбор стратегии</string>
+    <string name="home_vless_server_label">Сервер VLESS</string>
+    <string name="home_vless_open_list_btn">Открыть список серверов</string>
+    <string name="home_tg_open_btn">Подключить в Telegram</string>
+
+    <string name="speedtest_title">Проверка скорости</string>
+    <string name="speedtest_idle">Пинг, скачивание и отдача</string>
+    <string name="speedtest_btn_start">Тест</string>
+    <string name="speedtest_btn_stop">Стоп</string>
+    <string name="speedtest_stopped">Проверка остановлена</string>
+    <string name="speedtest_preparing">Подготовка…</string>
+    <string name="speedtest_ping_label">Пинг</string>
+    <string name="speedtest_down_label">↓ Скачивание</string>
+    <string name="speedtest_up_label">↑ Отдача</string>
+    <string name="speedtest_no_response">Нет ответа от серверов (%1$s)</string>
+    <string name="speedtest_unit_ms">%1$d мс</string>
+    <string name="speedtest_unit_mbps">%1$s Мбит/с</string>
 </resources>

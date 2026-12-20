@@ -29,6 +29,15 @@ object AwgUapiFormatter {
         val i3: String? = null,
         val i4: String? = null,
         val i5: String? = null,
+        val randomTrailers: Boolean? = null,
+        val disableCookies: Boolean? = null,
+        // AWG 3.0 range params
+        val contentPaddingAddition: String? = null,
+        val rekeyAfterTime: String? = null,
+        val rekeyTimeout: String? = null,
+        val rejectAfterTime: String? = null,
+        val keepaliveTimeout: String? = null,
+        val maxHandshakeAttempts: String? = null,
         // Peer
         val peerPublicKeyHex: String? = null,
         val peerPresharedKeyHex: String? = null,
@@ -70,6 +79,14 @@ object AwgUapiFormatter {
         var i3: String? = null
         var i4: String? = null
         var i5: String? = null
+        var randomTrailers: Boolean? = null
+        var disableCookies: Boolean? = null
+        var contentPaddingAddition: String? = null
+        var rekeyAfterTime: String? = null
+        var rekeyTimeout: String? = null
+        var rejectAfterTime: String? = null
+        var keepaliveTimeout: String? = null
+        var maxHandshakeAttempts: String? = null
 
         var peerPublicKeyHex: String? = null
         var peerPresharedKeyHex: String? = null
@@ -128,6 +145,18 @@ object AwgUapiFormatter {
                         "i3" -> i3 = value
                         "i4" -> i4 = value
                         "i5" -> i5 = value
+                        "randomtrailers", "random_trailers" -> {
+                            randomTrailers = value.lowercase() in setOf("on", "true", "1", "yes")
+                        }
+                        "disablecookies", "disable_cookies" -> {
+                            disableCookies = value.lowercase() in setOf("on", "true", "1", "yes")
+                        }
+                        "contentpaddingaddition", "content_padding_addition" -> contentPaddingAddition = value
+                        "rekeyaftertime", "rekey_after_time" -> rekeyAfterTime = value
+                        "rekeytimeout", "rekey_timeout" -> rekeyTimeout = value
+                        "rejectaftertime", "reject_after_time" -> rejectAfterTime = value
+                        "keepalivetimeout", "keepalive_timeout" -> keepaliveTimeout = value
+                        "maxhandshakeattempts", "max_handshake_attempts" -> maxHandshakeAttempts = value
                     }
                 }
                 "peer" -> {
@@ -178,6 +207,14 @@ object AwgUapiFormatter {
             i3 = i3,
             i4 = i4,
             i5 = i5,
+            randomTrailers = randomTrailers,
+            disableCookies = disableCookies,
+            contentPaddingAddition = contentPaddingAddition,
+            rekeyAfterTime = rekeyAfterTime,
+            rekeyTimeout = rekeyTimeout,
+            rejectAfterTime = rejectAfterTime,
+            keepaliveTimeout = keepaliveTimeout,
+            maxHandshakeAttempts = maxHandshakeAttempts,
             peerPublicKeyHex = peerPublicKeyHex,
             peerPresharedKeyHex = peerPresharedKeyHex,
             peerEndpoint = peerEndpoint,
@@ -213,6 +250,14 @@ object AwgUapiFormatter {
         config.i3?.let { sb.append("i3=").append(it).append('\n') }
         config.i4?.let { sb.append("i4=").append(it).append('\n') }
         config.i5?.let { sb.append("i5=").append(it).append('\n') }
+        config.randomTrailers?.let { sb.append("random_trailers=").append(if (it) "1" else "0").append('\n') }
+        config.disableCookies?.let { sb.append("disable_cookies=").append(if (it) "1" else "0").append('\n') }
+        config.contentPaddingAddition?.let { sb.append("content_padding_addition=").append(it).append('\n') }
+        config.rekeyAfterTime?.let { sb.append("rekey_after_time=").append(it).append('\n') }
+        config.rekeyTimeout?.let { sb.append("rekey_timeout=").append(it).append('\n') }
+        config.rejectAfterTime?.let { sb.append("reject_after_time=").append(it).append('\n') }
+        config.keepaliveTimeout?.let { sb.append("keepalive_timeout=").append(it).append('\n') }
+        config.maxHandshakeAttempts?.let { sb.append("max_handshake_attempts=").append(it).append('\n') }
 
         // Peer configuration
         if (!config.peerPublicKeyHex.isNullOrEmpty()) {

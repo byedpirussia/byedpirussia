@@ -16,36 +16,16 @@ object WarpGenerator {
 
     private const val TAG = "WarpGenerator"
 
-    private val ENDPOINTS = listOf(
-        "https://www.warp-generator.workers.dev/",
-        "https://warp.sub-aggregator.workers.dev/",
-        "https://warp-gen.netlify.app/",
-        "https://warp-vercel-chi.vercel.app/api/warp-data",
-        "https://warp-vercel-murex.vercel.app/api/warp-data"
+    /**
+     * Собственные зеркала генератора конфигов Cloudflare WARP (AWG 3.1 & MASQUE).
+     * Сторонние зеркала полностью удалены.
+     */
+    val MIRROR_API_ENDPOINTS = listOf(
+        "https://warp-three-ebon.vercel.app/api/generate",
+        "https://warp1-iota.vercel.app/api/generate",
+        "https://warp2-three.vercel.app/api/generate",
+        "https://warp3-beta.vercel.app/api/generate"
     )
-
-    private val PORTS = listOf(
-        500, 4500, 2408, 1701, 8854, 854, 8886, 7156, 8319, 8742, 5279
-    )
-
-    private val PREFIXES = listOf(
-        "162.159.192.",
-        "162.159.195.",
-        "engage.cloudflareclient.com",
-        "8.6.112.",
-        "8.34.70.",
-        "8.34.146.",
-        "8.35.211.",
-        "8.39.125.",
-        "8.39.204.",
-        "8.39.214.",
-        "8.47.69.",
-        "188.114.96.",
-        "188.114.97.",
-        "188.114.98."
-    )
-
-    private const val I1_VAL = "I1 = <b 0xce000000010897a297ecc34cd6dd000044d0ec2e2e1ea2991f467ace4222129b5a098823784694b4897b9986ae0b7280135fa85e196d9ad980b150122129ce2a9379531b0fd3e871ca5fdb883c369832f730e272d7b8b74f393f9f0fa43f11e510ecb2219a52984410c204cf875585340c62238e14ad04dff382f2c200e0ee22fe743b9c6b8b043121c5710ec289f471c91ee414fca8b8be8419ae8ce7ffc53837f6ade262891895f3f4cecd31bc93ac5599e18e4f01b472362b8056c3172b513051f8322d1062997ef4a383b01706598d08d48c221d30e74c7ce000cdad36b706b1bf9b0607c32ec4b3203a4ee21ab64df336212b9758280803fcab14933b0e7ee1e04a7becce3e2633f4852585c567894a5f9efe9706a151b615856647e8b7dba69ab357b3982f554549bef9256111b2d67afde0b496f16962d4957ff654232aa9e845b61463908309cfd9de0a6abf5f425f577d7e5f6440652aa8da5f73588e82e9470f3b21b27b28c649506ae1a7f5f15b876f56abc4615f49911549b9bb39dd804fde182bd2dcec0c33bad9b138ca07d4a4a1650a2c2686acea05727e2a78962a840ae428f55627516e73c83dd8893b02358e81b524b4d99fda6df52b3a8d7a5291326e7ac9d773c5b43b8444554ef5aea104a738ed650aa979674bbed38da58ac29d87c29d387d80b526065baeb073ce65f075ccb56e47533aef357dceaa8293a523c5f6f790be90e4731123d3c6152a70576e90b4ab5bc5ead01576c68ab633ff7d36dcde2a0b2c68897e1acfc4d6483aaaeb635dd63c96b2b6a7a2bfe042f6aed82e5363aa850aace12ee3b1a93f30d8ab9537df483152a5527faca21efc9981b304f11fc95336f5b9637b174c5a0659e2b22e159a9fed4b8e93047371175b1d6d9cc8ab745f3b2281537d1c75fb9451871864efa5d184c38c185fd203de206751b92620f7c369e031d2041e152040920ac2c5ab5340bfc9d0561176abf10a147287ea90758575ac6a9f5ac9f390d0d5b23ee12af583383d994e22c0cf42383834bcd3ada1b3825a0664d8f3fb678261d57601ddf94a8a68a7c273a18c08aa99c7ad8c6c42eab67718843597ec9930457359dfdfbce024afc2dcf9348579a57d8d3490b2fa99f278f1c37d87dad9b221acd575192ffae1784f8e60ec7cee4068b6b988f0433d96d6a1b1865f4e155e9fe020279f434f3bf1bd117b717b92f6cd1cc9bea7d45978bcc3f24bda631a36910110a6ec06da35f8966c9279d130347594f13e9e07514fa370754d1424c0a1545c5070ef9fb2acd14233e8a50bfc5978b5bdf8bc1714731f798d21e2004117c61f2989dd44f0cf027b27d4019e81ed4b5c31db347c4a3a4d85048d7093cf16753d7b0d15e078f5c7a5205dc2f87e330a1f716738dce1c6180e9d02869b5546f1c4d2748f8c90d9693cba4e0079297d22fd61402dea32ff0eb69ebd65a5d0b687d87e3a8b2c42b648aa723c7c7daf37abcc4bb85caea2ee8f55bec20e913b3324ab8f5c3304f820d42ad1b9f2ffc1a3af9927136b4419e1e579ab4c2ae3c776d293d397d575df181e6cae0a4ada5d67ecea171cca3288d57c7bbdaee3befe745fb7d634f70386d873b90c4d6c6596bb65af68f9e5121e67ebf0d89d3c909ceedfb32ce9575a7758ff080724e1ab5d5f43074ecb53a479af21ed03d7b6899c36631c0166f9d47e5e1d4528a5d3d3f744029c4b1c190cbfbad06f5f83f7ad0429fa9a2719c56ffe3783460e166de2d8>"
 
     data class WarpProfile(
         val privKey: String,
@@ -56,15 +36,19 @@ object WarpGenerator {
         val rawAwgConfig: String = ""
     ) {
         fun toAmneziaWgConfig(version: String = "3.1"): String {
-            if (rawAwgConfig.isNotBlank() && rawAwgConfig.contains("H1 =") && rawAwgConfig.contains("I1 =")) {
-                val clean = rawAwgConfig.trim().replace("engage.cloudflareclient.com:500", "162.159.192.1:500")
-                return WarpConfigManager.applyJunkParamsToConfig(clean, 16, 40, 70)
+            if (rawAwgConfig.isNotBlank() &&
+                (rawAwgConfig.contains("RandomTrailers", ignoreCase = true) ||
+                    (rawAwgConfig.contains("H1 =") && rawAwgConfig.contains("I1 =")))
+            ) {
+                var clean = rawAwgConfig.trim()
+                if (clean.contains("engage.cloudflareclient.com")) {
+                    clean = clean.replace(
+                        Regex("""(?m)^Endpoint\s*=\s*engage\.cloudflareclient\.com:\d+.*$"""),
+                        "Endpoint = $endpoint"
+                    )
+                }
+                return clean
             }
-            val (h1, h2, h3, h4) = listOf(1, 2, 3, 4)
-            // Боевая стратегия AWG 3.1 по умолчанию: Jc=16, Jmin=40, Jmax=70
-            val jc = 16
-            val jmin = 40
-            val jmax = 70
             return """[Interface]
 PrivateKey = $privKey
 Address = $clientIpv4, $clientIpv6
@@ -74,28 +58,25 @@ S1 = 0
 S2 = 0
 S3 = 0
 S4 = 0
-Jc = $jc
-Jmin = $jmin
-Jmax = $jmax
-H1 = $h1
-H2 = $h2
-H3 = $h3
-H4 = $h4
-$I1_VAL
+Jc = 16
+Jmin = 40
+Jmax = 70
+H1 = 1
+H2 = 2
+H3 = 3
+H4 = 4
+I1 = <b 0xc50000000108><r 8><b 0x00004001><r 4><b 0x0000000000000000><t><r 1170>
+RandomTrailers = on
+DisableCookies = on
 
 [Peer]
 PublicKey = $peerPub
 AllowedIPs = 0.0.0.0/0, ::/0
 Endpoint = $endpoint
+PersistentKeepalive = 15
 """.trimIndent()
         }
     }
-
-    const val WARP_API_ENDPOINT = "https://warp-gen.cyb-portal.org/api/warp"
-    val MASQUE_API_ENDPOINTS = listOf(
-        "https://masque-vercel.warp-api.cfd/",
-        "https://masque-workers.warp-api.cfd/"
-    )
 
     data class WarpMasqueProfile(
         val privKey: String,
@@ -138,147 +119,261 @@ Endpoint = $endpoint
     }
 
     private fun generateRandomEndpoint(): String {
-        val port = 500
-        val prefix = "162.159.192."
-        val num = Random.nextInt(1, 5)
-        return "$prefix$num:$port"
+        return WarpEndpointOptimizer.pickRandomEndpoint()
     }
 
-    suspend fun generateConfig(): Result<WarpProfile> = withContext(Dispatchers.IO) {
-        // 1. Попытка получить свежий зарегистрированный конфиг Cloudflare
-        var primaryConn: HttpURLConnection? = null
-        try {
-            val url = URL(WARP_API_ENDPOINT)
-            val conn = (url.openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = 8000
-                readTimeout = 10000
-                setRequestProperty("User-Agent", "ByeDPI-Russia-Android/1.7.3")
-            }
-            primaryConn = conn
-            if (conn.responseCode in 200..299) {
-                val body = conn.inputStream.bufferedReader().use(BufferedReader::readText)
-                val json = JSONObject(body)
-                val contentJson = json.optJSONObject("content")
-                val importText = contentJson?.optString("importText").orEmpty()
-                if (importText.isNotBlank()) {
-                    val privKey = Regex("""(?m)^\s*PrivateKey\s*=\s*(.+)$""").find(importText)?.groupValues?.get(1)?.trim().orEmpty()
-                    val peerPub = Regex("""(?m)^\s*PublicKey\s*=\s*(.+)$""").find(importText)?.groupValues?.get(1)?.trim() ?: "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo="
-                    val addrMatch = Regex("""(?m)^\s*Address\s*=\s*(.+)$""").find(importText)?.groupValues?.get(1)?.trim().orEmpty()
-                    val addrs = addrMatch.split(",").map { it.trim() }
-                    val ipv4 = addrs.firstOrNull { !it.contains(":") } ?: "172.16.0.2"
-                    val ipv6 = addrs.firstOrNull { it.contains(":") } ?: "2606:4700:110:8700:31d8:595c:36c3:8014"
+    enum class IpRegionMode(val tag: String) {
+        RUSSIAN_STANDARD("RU"),
+        FOREIGN_BETA("Foreign β")
+    }
 
-                    if (privKey.isNotBlank()) {
-                        val profile = WarpProfile(
-                            privKey = privKey,
-                            peerPub = peerPub,
-                            clientIpv4 = ipv4,
-                            clientIpv6 = ipv6,
-                            endpoint = "162.159.192.1:500",
-                            rawAwgConfig = importText
-                        )
-                        return@withContext Result.success(profile)
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "Primary WARP generation notice: ${e.message}")
-        } finally {
-            try { primaryConn?.disconnect() } catch (_: Exception) {}
+    data class GenOptions(
+        val regionMode: IpRegionMode = IpRegionMode.RUSSIAN_STANDARD,
+        val dnsId: String = "cf",
+        val fullAwgStack: Boolean = true,
+        val ipv6: Boolean = true
+    )
+
+    private val FOREIGN_BETA_ENDPOINTS = listOf(
+        "188.114.97.66:4500",
+        "188.114.96.125:4500"
+    )
+
+    private fun buildAwg31RequestBody(
+        options: GenOptions = GenOptions(),
+        persistentKeepalive: Int? = 15
+    ): String {
+        val protocols = org.json.JSONArray()
+            .put("awg10")
+            .put("awg20")
+        if (options.fullAwgStack) {
+            protocols.put("awg30")
+            protocols.put("awg31")
         }
 
-        for (endpointUrl in ENDPOINTS) {
+        val awgObj = JSONObject().apply {
+            put("protocols", protocols)
+            put("mask", "fixed")
+            put("junkPreset", "default")
+            put("junk", JSONObject().apply {
+                put("jc", 16)
+                put("jmin", 40)
+                put("jmax", 70)
+            })
+            val rangesObj = JSONObject()
+            if (options.fullAwgStack) {
+                rangesObj.put("contentPaddingAddition", "27-97")
+                rangesObj.put("rekeyAfterTime", "116-131")
+                rangesObj.put("rekeyTimeout", "6-9")
+                rangesObj.put("rejectAfterTime", "171-196")
+                rangesObj.put("keepaliveTimeout", "9-16")
+                rangesObj.put("maxHandshakeAttempts", "18-26")
+            }
+            put("ranges", rangesObj)
+            put("randomTrailers", options.fullAwgStack)
+            put("disableCookies", options.fullAwgStack)
+        }
+
+        val isForeign = options.regionMode == IpRegionMode.FOREIGN_BETA
+        val chosenEndpoint = if (isForeign) {
+            FOREIGN_BETA_ENDPOINTS.random()
+        } else {
+            "engage.cloudflareclient.com:4500"
+        }
+
+        return JSONObject().apply {
+            put("selectedServices", org.json.JSONArray())
+            put("siteMode", "all")
+            put("deviceType", "awg15")
+            put("endpoint", chosenEndpoint)
+            put("endpointRandom", !isForeign)
+            put("configFormat", "wireguard")
+            put("clashProtocol", "awg")
+            put("dnsId", options.dnsId)
+            put("ipv6", options.ipv6)
+            put("excludeLan", false)
+            put("persistentKeepalive", persistentKeepalive ?: JSONObject.NULL)
+            put("customI1Domain", "")
+            put("awg", awgObj)
+        }.toString()
+    }
+
+    private fun buildMasqueRequestBody(
+        dnsId: String = "cf",
+        ipv6: Boolean = true
+    ): String {
+        return JSONObject().apply {
+            put("selectedServices", org.json.JSONArray())
+            put("siteMode", "all")
+            put("deviceType", "awg15")
+            put("endpoint", "162.159.195.1:500")
+            put("endpointRandom", true)
+            put("configFormat", "clash")
+            put("clashProtocol", "masque")
+            put("dnsId", dnsId)
+            put("ipv6", ipv6)
+            put("excludeLan", false)
+            put("persistentKeepalive", JSONObject.NULL)
+            put("customI1Domain", "")
+        }.toString()
+    }
+
+    suspend fun generateConfig(options: GenOptions = GenOptions()): Result<WarpProfile> = withContext(Dispatchers.IO) {
+        val requestBody = buildAwg31RequestBody(options = options)
+
+        for (mirrorUrl in MIRROR_API_ENDPOINTS.shuffled()) {
             var conn: HttpURLConnection? = null
             try {
-                Log.d(TAG, "Trying WARP endpoint: $endpointUrl")
-                val url = URL(endpointUrl)
+                Log.d(TAG, "Requesting AWG 3.1 config from mirror: $mirrorUrl")
+                val url = URL(mirrorUrl)
                 conn = (url.openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 5000
-                    readTimeout = 5000
-                    setRequestProperty("X-Client", "WARP")
-                    setRequestProperty("User-Agent", "ByeDPI-Russia-Android/1.7.3")
+                    requestMethod = "POST"
+                    connectTimeout = 8000
+                    readTimeout = 10000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                    setRequestProperty("Accept", "application/json")
+                    setRequestProperty("User-Agent", "ByeDPI-Russia-Android/1.7.4")
                 }
+                conn.outputStream.use { it.write(requestBody.toByteArray(Charsets.UTF_8)) }
 
-                val code = conn.responseCode
-                if (code in 200..299) {
+                if (conn.responseCode in 200..299) {
                     val body = conn.inputStream.bufferedReader().use(BufferedReader::readText)
                     val json = JSONObject(body)
-                    val privKey = json.optString("privKey")
-                    val peerPub = json.optString("peer_pub", "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=")
-                    val ipv4 = json.optString("client_ipv4", "172.16.0.2")
-                    val ipv6 = json.optString("client_ipv6", "2606:4700:110:8700:31d8:595c:36c3:8014")
-
-                    if (privKey.isNotBlank()) {
-                        val profile = WarpProfile(
-                            privKey = privKey,
-                            peerPub = peerPub,
-                            clientIpv4 = ipv4,
-                            clientIpv6 = ipv6,
-                            endpoint = generateRandomEndpoint()
+                    val contentJson = json.optJSONObject("content")
+                    val configBase64 = contentJson?.optString("configBase64").orEmpty()
+                    if (json.optBoolean("success", false) && configBase64.isNotBlank()) {
+                        val decodedConfig = String(
+                            android.util.Base64.decode(configBase64, android.util.Base64.DEFAULT),
+                            Charsets.UTF_8
                         )
-                        return@withContext Result.success(profile)
+                        val privKey = Regex("""(?m)^\s*PrivateKey\s*=\s*(.+)$""").find(decodedConfig)?.groupValues?.get(1)?.trim().orEmpty()
+                        val peerPub = Regex("""(?m)^\s*PublicKey\s*=\s*(.+)$""").find(decodedConfig)?.groupValues?.get(1)?.trim()
+                            ?: "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo="
+                        val addrMatch = Regex("""(?m)^\s*Address\s*=\s*(.+)$""").find(decodedConfig)?.groupValues?.get(1)?.trim().orEmpty()
+                        val addrs = addrMatch.split(",").map { it.trim() }
+                        val ipv4 = addrs.firstOrNull { !it.contains(":") } ?: "172.16.0.2"
+                        val ipv6 = addrs.firstOrNull { it.contains(":") } ?: "2606:4700:110:8700:31d8:595c:36c3:8014"
+
+                        if (privKey.isNotBlank()) {
+                            val apiEndpoint = Regex("""(?m)^\s*Endpoint\s*=\s*(.+)$""").find(decodedConfig)?.groupValues?.get(1)?.trim()
+                            val chosenEp = if (!apiEndpoint.isNullOrBlank() && !apiEndpoint.contains("cloudflareclient")) {
+                                apiEndpoint
+                            } else {
+                                generateRandomEndpoint()
+                            }
+                            Log.i(TAG, "AWG 3.1 config generated via $mirrorUrl (ep=$chosenEp)")
+                            val profile = WarpProfile(
+                                privKey = privKey,
+                                peerPub = peerPub,
+                                clientIpv4 = ipv4,
+                                clientIpv6 = ipv6,
+                                endpoint = chosenEp,
+                                rawAwgConfig = decodedConfig
+                            )
+                            return@withContext Result.success(profile)
+                        }
                     }
                 }
             } catch (e: Exception) {
-                Log.w(TAG, "Failed to fetch from $endpointUrl: ${e.message}")
+                Log.w(TAG, "Mirror $mirrorUrl failed: ${e.message}")
             } finally {
                 try { conn?.disconnect() } catch (_: Exception) {}
             }
         }
 
-        // Резервный зарегистрированный профиль
+        // Локальная регистрация напрямую в Cloudflare API как резерв
+        val localRes = generateLocalAwgConfig()
+        if (localRes.isSuccess) {
+            val localConf = localRes.getOrNull().orEmpty()
+            val privKey = Regex("""(?m)^\s*PrivateKey\s*=\s*(.+)$""").find(localConf)?.groupValues?.get(1)?.trim().orEmpty()
+            val peerPub = Regex("""(?m)^\s*PublicKey\s*=\s*(.+)$""").find(localConf)?.groupValues?.get(1)?.trim()
+                ?: "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo="
+            val addrMatch = Regex("""(?m)^\s*Address\s*=\s*(.+)$""").find(localConf)?.groupValues?.get(1)?.trim().orEmpty()
+            val addrs = addrMatch.split(",").map { it.trim() }
+            val ipv4 = addrs.firstOrNull { !it.contains(":") } ?: "172.16.0.2"
+            val ipv6 = addrs.firstOrNull { it.contains(":") } ?: "2606:4700:110:8700:31d8:595c:36c3:8014"
+            val ep = Regex("""(?m)^\s*Endpoint\s*=\s*(.+)$""").find(localConf)?.groupValues?.get(1)?.trim()
+                ?: generateRandomEndpoint()
+            if (privKey.isNotBlank()) {
+                return@withContext Result.success(
+                    WarpProfile(
+                        privKey = privKey,
+                        peerPub = peerPub,
+                        clientIpv4 = ipv4,
+                        clientIpv6 = ipv6,
+                        endpoint = ep,
+                        rawAwgConfig = localConf
+                    )
+                )
+            }
+        }
+
+        // Крайний резервный зарегистрированный профиль (AWG 3.1)
         Result.success(
             WarpProfile(
                 privKey = "KZhXqHc7P3P1ahO+iLjv2ZjEu4eUdRPU942JuaEB4X8=",
                 peerPub = "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=",
                 clientIpv4 = "172.16.0.2",
                 clientIpv6 = "2606:4700:110:8655:e6ef:f746:2058:dac0",
-                endpoint = "162.159.192.1:500"
+                endpoint = generateRandomEndpoint()
             )
         )
     }
 
     /**
      * Генерирует профиль Cloudflare WARP для протокола MASQUE (HTTP/3 / HTTP/2 CONNECT-UDP)
-     * и связывает его с рабочим VPN-ядром.
+     * через собственные зеркала.
      */
     suspend fun generateMasqueConfig(): Result<WarpMasqueProfile> = withContext(Dispatchers.IO) {
-        var awgConfigText = WarpConfigManager.DEFAULT_CONFIG
+        val awgConfigText = WarpConfigManager.DEFAULT_CONFIG
+        val requestBody = buildMasqueRequestBody()
 
-        for (apiUrl in MASQUE_API_ENDPOINTS) {
+        for (mirrorUrl in MIRROR_API_ENDPOINTS.shuffled()) {
             var conn: HttpURLConnection? = null
             try {
-                val url = URL(apiUrl)
+                val url = URL(mirrorUrl)
                 conn = (url.openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
+                    requestMethod = "POST"
                     connectTimeout = 8000
                     readTimeout = 10000
-                    setRequestProperty("User-Agent", "ByeDPI-Russia-Android/1.7.3")
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                    setRequestProperty("User-Agent", "ByeDPI-Russia-Android/1.7.4")
                     setRequestProperty("Accept", "application/json")
                 }
+                conn.outputStream.use { it.write(requestBody.toByteArray(Charsets.UTF_8)) }
 
                 if (conn.responseCode in 200..299) {
                     val body = conn.inputStream.bufferedReader().use(BufferedReader::readText)
                     val rootJson = JSONObject(body)
-                    if (rootJson.optBoolean("success", false)) {
-                        val privKey = rootJson.optString("privKey").trim()
-                        val pubKey = rootJson.optString("peer_pub").trim()
-                        val ipv4 = rootJson.optString("client_ipv4", "172.16.0.2").trim()
-                        val ipv6 = rootJson.optString("client_ipv6", "2606:4700:110:8235:bb6c:bdd:e4e3:b8d7").trim()
+                    val contentJson = rootJson.optJSONObject("content")
+                    val configBase64 = contentJson?.optString("configBase64").orEmpty()
+                    if (rootJson.optBoolean("success", false) && configBase64.isNotBlank()) {
+                        val yaml = String(
+                            android.util.Base64.decode(configBase64, android.util.Base64.DEFAULT),
+                            Charsets.UTF_8
+                        )
+                        val privKey = Regex("""(?m)^\s*private-key:\s*(.+)$""").find(yaml)?.groupValues?.get(1)?.trim().orEmpty()
+                        val pubKey = Regex("""(?m)^\s*public-key:\s*(.+)$""").find(yaml)?.groupValues?.get(1)?.trim().orEmpty()
+                        val ipv4 = Regex("""(?m)^\s*ip:\s*(.+)$""").find(yaml)?.groupValues?.get(1)?.trim() ?: "172.16.0.2"
+                        val ipv6 = Regex("""(?m)^\s*ipv6:\s*(.+)$""").find(yaml)?.groupValues?.get(1)?.trim() ?: "2606:4700:110:8235:bb6c:bdd:e4e3:b8d7"
+                        val server = Regex("""(?m)^\s*server:\s*(.+)$""").find(yaml)?.groupValues?.get(1)?.trim() ?: "162.159.198.2"
+                        val port = Regex("""(?m)^\s*port:\s*(\d+)$""").find(yaml)?.groupValues?.get(1)?.trim() ?: "443"
+                        val sni = Regex("""(?m)^\s*sni:\s*(.+)$""").find(yaml)?.groupValues?.get(1)?.trim() ?: "4pda.to"
 
                         if (privKey.length > 80 && pubKey.isNotBlank()) {
-                            Log.i(TAG, "Успешно получен свежий MASQUE профиль с $apiUrl")
+                            Log.i(TAG, "Успешно получен свежий MASQUE профиль с $mirrorUrl ($server:$port)")
                             return@withContext Result.success(
                                 WarpMasqueProfile(
                                     privKey = privKey,
                                     peerPub = pubKey,
                                     clientIpv4 = ipv4,
                                     clientIpv6 = ipv6,
-                                    endpoint = "162.159.198.2:443",
-                                    sni = "",
+                                    endpoint = "$server:$port",
+                                    sni = sni,
                                     network = "h3",
+                                    rawYaml = yaml,
                                     workingAwgConfig = awgConfigText
                                 )
                             )
@@ -286,7 +381,7 @@ Endpoint = $endpoint
                     }
                 }
             } catch (e: Exception) {
-                Log.w(TAG, "MASQUE fetch ($apiUrl) notice: ${e.message}")
+                Log.w(TAG, "MASQUE fetch ($mirrorUrl) notice: ${e.message}")
             } finally {
                 try { conn?.disconnect() } catch (_: Exception) {}
             }
@@ -399,13 +494,13 @@ Endpoint = $endpoint
             val v6 = addresses.optString("v6", "2606:4700:110:8000::2")
             val peerObj = configObj.getJSONArray("peers").getJSONObject(0)
             val peerPub = peerObj.optString("public_key", "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=")
-            val endpoint = WarpEndpointOptimizer.CANDIDATE_ENDPOINTS.firstOrNull() ?: "162.159.192.1:500"
+            val endpoint = WarpEndpointOptimizer.pickRandomEndpoint()
 
             val awgConfig = """
                 [Interface]
                 PrivateKey = $privKey
                 Address = $v4/32, $v6/128
-                DNS = 1.1.1.1, 1.0.0.1
+                DNS = 1.1.1.1, 1.0.0.1, 2606:4700:4700::1111, 2606:4700:4700::1001
                 MTU = 1280
                 Jc = 16
                 Jmin = 40
@@ -419,10 +514,8 @@ Endpoint = $endpoint
                 H3 = 3
                 H4 = 4
                 I1 = <b 0xc50000000108><r 8><b 0x00004001><r 4><b 0x0000000000000000><t><r 1170>
-                I2 = <b 0x00000000><r 16>
-                I3 = <b 0x00000000><r 16>
-                I4 = <b 0x00000000><r 16>
-                I5 = <b 0x00000000><r 16>
+                RandomTrailers = on
+                DisableCookies = on
 
                 [Peer]
                 PublicKey = $peerPub

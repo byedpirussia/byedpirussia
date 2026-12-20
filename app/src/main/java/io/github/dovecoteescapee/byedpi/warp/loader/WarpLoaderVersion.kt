@@ -49,7 +49,7 @@ enum class WarpLoaderVersion(
 ) {
     V1_7_3(
         id = "1.7.3",
-        versionName = "1.7.3",
+        versionName = "1.7.4",
         shortDescription = "Текущий • пресеты Jc, мобильная стабильность, все функции",
         gitCommit = "HEAD",
         prefsName = "warp_config_prefs",

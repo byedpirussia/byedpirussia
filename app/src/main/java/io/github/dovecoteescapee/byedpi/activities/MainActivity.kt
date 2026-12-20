@@ -187,18 +187,15 @@ class MainActivity : BaseActivity() {
     }
 
     private var currentAccent: String? = null
-
-    override fun attachBaseContext(newBase: android.content.Context) {
-        val scaledConfig = io.github.dovecoteescapee.byedpi.utility.AppearanceManager.applyFontScale(newBase, newBase.resources.configuration)
-        super.attachBaseContext(newBase.createConfigurationContext(scaledConfig))
-    }
+    private var currentThemeMode: String? = null
+    private var currentLanguage: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        if (savedInstanceState == null) {
-            io.github.dovecoteescapee.byedpi.utility.AppearanceManager.applyThemeAndLocale(this)
-        }
+        io.github.dovecoteescapee.byedpi.utility.AppearanceManager.applyThemeAndLocale(this)
         applyAccentTheme(noActionBar = true)
         currentAccent = getPreferences().getString("accent_color", "dynamic")
+        currentThemeMode = io.github.dovecoteescapee.byedpi.utility.AppearanceManager.getThemeMode(this)
+        currentLanguage = io.github.dovecoteescapee.byedpi.utility.AppearanceManager.getLanguage(this)
         setMaterial3UiMode(true)
         super.onCreate(savedInstanceState)
 
@@ -260,8 +257,7 @@ class MainActivity : BaseActivity() {
             registerReceiver(receiver, intentFilter)
         }
 
-        val theme = getPreferences().getString("app_theme", null)
-        MainSettingsFragment.setTheme(theme ?: "system")
+        // Тема управляется централизованно через AppearanceManager (см. начало onCreate)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(
@@ -588,13 +584,29 @@ class MainActivity : BaseActivity() {
             .setCancelable(false)
             .create()
 
-        val tvTitle = dialogView.findViewById<android.widget.TextView>(R.id.setup_title)
-        val tvDesc = dialogView.findViewById<android.widget.TextView>(R.id.setup_desc)
+        val modeChips = dialogView.findViewById<com.google.android.material.chip.ChipGroup>(R.id.setup_mode_chips)
+        val tvModeSummary = dialogView.findViewById<android.widget.TextView>(R.id.setup_mode_summary)
         val progressLayout = dialogView.findViewById<android.view.View>(R.id.setup_progress_layout)
         val progressBar = dialogView.findViewById<com.google.android.material.progressindicator.LinearProgressIndicator>(R.id.setup_progress_bar)
         val tvStatus = dialogView.findViewById<android.widget.TextView>(R.id.setup_status_text)
         val btnAction = dialogView.findViewById<com.google.android.material.button.MaterialButton>(R.id.btn_setup_action)
         val btnSkip = dialogView.findViewById<com.google.android.material.button.MaterialButton>(R.id.btn_setup_skip)
+
+        var chosenMode = "warp"
+        modeChips?.setOnCheckedStateChangeListener { _, checkedIds ->
+            chosenMode = when (checkedIds.firstOrNull()) {
+                R.id.setup_chip_byedpi -> "byedpi"
+                R.id.setup_chip_vless -> "vless"
+                R.id.setup_chip_tg -> "tg"
+                else -> "warp"
+            }
+            tvModeSummary?.text = when (chosenMode) {
+                "byedpi" -> getString(R.string.home_mode_hint_byedpi)
+                "vless" -> getString(R.string.home_mode_hint_vless)
+                "tg" -> getString(R.string.home_mode_hint_tg)
+                else -> getString(R.string.home_mode_hint_warp)
+            }
+        }
 
         btnSkip.setOnClickListener {
             setInitialSetupDone(true)
@@ -605,44 +617,42 @@ class MainActivity : BaseActivity() {
         btnAction.setOnClickListener {
             btnAction.isEnabled = false
             btnSkip.visibility = View.GONE
+            modeChips?.isEnabled = false
             progressLayout.visibility = View.VISIBLE
 
+            selectedHomeMode = chosenMode
+            getPreferences().edit().putString("home_selected_mode", chosenMode).apply()
+            val targetSegId = when (chosenMode) {
+                "byedpi" -> R.id.seg_mode_byedpi
+                "vless" -> R.id.seg_mode_vless
+                "tg" -> R.id.seg_mode_tg
+                else -> R.id.seg_mode_warp
+            }
+            binding.m3HomeModeGroup.check(targetSegId)
+
             lifecycleScope.launch {
-                // Шаг 1: Генерация профиля WARP
-                tvStatus.text = getString(R.string.setup_wizard_step_warp)
+                tvStatus.text = "Подготовка свежего конфига WARP..."
                 try {
                     val warpResult = io.github.dovecoteescapee.byedpi.warp.WarpGenerator.generateConfig()
                     if (warpResult.isSuccess) {
                         val profile = warpResult.getOrNull()
                         if (profile != null) {
-                            WarpConfigManager.saveConfig(this@MainActivity, profile.toAmneziaWgConfig())
+                            val conf = profile.toAmneziaWgConfig()
+                            WarpConfigManager.saveConfig(this@MainActivity, conf)
+                            val ep = WarpConfigManager.extractEndpoint(conf)
+                            WarpConfigManager.addWarpToHistory(this@MainActivity, conf, "WARP • $ep")
                         }
                     }
                 } catch (e: Exception) {
                     Log.w(TAG, "Initial setup WARP gen error", e)
                 }
 
-                // Шаг 2: Автоподбор стратегии ByeDPI
-                tvStatus.text = getString(R.string.setup_wizard_step_benchmark)
-                val benchmark = io.github.dovecoteescapee.byedpi.strategy.StrategyBenchmark(this@MainActivity)
-                try {
-                    benchmark.runBenchmark(
-                        onProgress = { current, total, strategy, status ->
-                            tvStatus.text = "$status ($current/$total)"
-                        }
-                    )
-                } catch (e: Exception) {
-                    Log.w(TAG, "Initial setup benchmark error", e)
-                }
-
-                // Завершено
-                tvStatus.text = getString(R.string.setup_wizard_done)
+                tvStatus.text = "Всё готово!"
                 progressBar.visibility = View.INVISIBLE
-                btnAction.isEnabled = true
-                btnAction.text = getString(R.string.setup_wizard_close)
-                btnAction.setOnClickListener {
-                    setInitialSetupDone(true)
-                    updateM3State()
+                setInitialSetupDone(true)
+                updateM3State()
+                delay(350)
+                if (!isFinishing && !isDestroyed) {
                     dialog.dismiss()
                     checkTgChannelAnnouncement()
                 }
@@ -680,15 +690,6 @@ class MainActivity : BaseActivity() {
         if (!isInitialSetupDone()) {
             showInitialSetupDialog(force = false)
         } else {
-            // Если запуск на Android TV в этом обновлении еще не открывал "Копировать данные", открываем его
-            if (TvNavigationHelper.isTv(this) && !isTvSyncFirstRunDone()) {
-                setTvSyncFirstRunDone(true)
-                val syncIntent = Intent(this, io.github.dovecoteescapee.byedpi.sync.DataSyncActivity::class.java).apply {
-                    putExtra("auto_start_import", true)
-                }
-                startActivity(syncIntent)
-                return
-            }
             checkTgChannelAnnouncement()
         }
     }
@@ -772,7 +773,9 @@ class MainActivity : BaseActivity() {
     override fun onResume() {
         super.onResume()
         val savedAccent = getPreferences().getString("accent_color", "dynamic")
-        if (currentAccent != savedAccent) {
+        val savedTheme = io.github.dovecoteescapee.byedpi.utility.AppearanceManager.getThemeMode(this)
+        val savedLang = io.github.dovecoteescapee.byedpi.utility.AppearanceManager.getLanguage(this)
+        if (currentAccent != savedAccent || currentThemeMode != savedTheme || currentLanguage != savedLang) {
             recreate()
             return
         }
@@ -1346,14 +1349,16 @@ class MainActivity : BaseActivity() {
         val dialog = MaterialAlertDialogBuilder(this)
             .setTitle("Конфиги WARP")
             .setView(root)
-            .setPositiveButton("Сгенерировать") { _, _ -> showWarpGenOptionsDialog() }
+            .setPositiveButton("Сгенерировать", null)
             .setNeutralButton("Импорт") { _, _ -> showWarpImportDialog() }
             .setNegativeButton("Закрыть", null)
             .create()
 
         fun refreshList() {
             listContainer.removeAllViews()
+            WarpConfigManager.ensureCurrentInHistory(this)
             val history = WarpConfigManager.getWarpHistory(this)
+            val curKey = WarpConfigManager.extractPrivateKey(WarpConfigManager.currentConfig.value)
             if (history.isEmpty()) {
                 val emptyTv = android.widget.TextView(this).apply {
                     text = "Сохранённых конфигов пока нет. Нажмите «Сгенерировать» или «Импорт»."
@@ -1363,6 +1368,7 @@ class MainActivity : BaseActivity() {
                 return
             }
             history.forEachIndexed { index, entry ->
+                val isActive = curKey.isNotBlank() && WarpConfigManager.extractPrivateKey(entry.config) == curKey
                 val row = android.widget.LinearLayout(this).apply {
                     orientation = android.widget.LinearLayout.HORIZONTAL
                     gravity = android.view.Gravity.CENTER_VERTICAL
@@ -1373,7 +1379,7 @@ class MainActivity : BaseActivity() {
                     layoutParams = android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 }
                 val titleTv = android.widget.TextView(this).apply {
-                    text = "${index + 1}. ${entry.source}"
+                    text = (if (isActive) "● " else "") + "${index + 1}. ${entry.source}"
                     textSize = 15f
                     setTypeface(null, android.graphics.Typeface.BOLD)
                 }
@@ -1387,23 +1393,102 @@ class MainActivity : BaseActivity() {
                 infoCol.setOnClickListener {
                     WarpConfigManager.saveConfig(this, entry.config)
                     WarpConfigManager.setMasqueMode(this, false)
-                    Toast.makeText(this, "Конфиг WARP выбран", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Конфиг «${entry.source}» выбран", Toast.LENGTH_SHORT).show()
                     updateM3State()
+                    if (WarpVpnService.isRunning.value) {
+                        lifecycleScope.launch { WarpVpnService.restartSafely(this@MainActivity) }
+                    }
                     dialog.dismiss()
+                }
+
+                val renameBtn = android.widget.ImageButton(this).apply {
+                    setImageResource(android.R.drawable.ic_menu_edit)
+                    background = null
+                    contentDescription = "Переименовать"
+                    setPadding(dpToPx(6f), dpToPx(6f), dpToPx(6f), dpToPx(6f))
+                    setOnClickListener {
+                        val input = android.widget.EditText(this@MainActivity).apply {
+                            setText(entry.source)
+                            setSelection(entry.source.length)
+                            hint = "Название конфига"
+                            setSingleLine(true)
+                        }
+                        val wrap = android.widget.FrameLayout(this@MainActivity).apply {
+                            setPadding(dpToPx(20f), dpToPx(8f), dpToPx(20f), 0)
+                            addView(input)
+                        }
+                        MaterialAlertDialogBuilder(this@MainActivity)
+                            .setTitle("Переименовать конфиг")
+                            .setView(wrap)
+                            .setPositiveButton("Сохранить") { _, _ ->
+                                val newName = input.text.toString().trim()
+                                if (newName.isNotEmpty()) {
+                                    WarpConfigManager.renameWarpInHistory(this@MainActivity, index, newName)
+                                    refreshList()
+                                    updateM3State()
+                                }
+                            }
+                            .setNegativeButton("Отмена", null)
+                            .show()
+                    }
                 }
 
                 val deleteBtn = android.widget.ImageButton(this).apply {
                     setImageResource(android.R.drawable.ic_menu_delete)
                     background = null
                     contentDescription = "Удалить"
+                    setPadding(dpToPx(6f), dpToPx(6f), dpToPx(6f), dpToPx(6f))
                     setOnClickListener {
                         WarpConfigManager.deleteWarpFromHistory(this@MainActivity, index)
                         refreshList()
+                        updateM3State()
                     }
                 }
                 row.addView(infoCol)
+                row.addView(renameBtn)
                 row.addView(deleteBtn)
                 listContainer.addView(row)
+            }
+        }
+
+        dialog.setOnShowListener {
+            val genBtn = dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE)
+            genBtn.setOnClickListener {
+                io.github.dovecoteescapee.byedpi.warp.WarpGenOptionsDialog.show(this@MainActivity) { genOptions ->
+                    genBtn.isEnabled = false
+                    genBtn.text = "Генерация..."
+                    lifecycleScope.launch {
+                        try {
+                            val res = io.github.dovecoteescapee.byedpi.warp.WarpGenerator.generateConfig(genOptions)
+                            if (isFinishing || isDestroyed) return@launch
+                            if (res.isSuccess) {
+                                val prof = res.getOrThrow()
+                                val conf = prof.toAmneziaWgConfig()
+                                val ep = WarpConfigManager.extractEndpoint(conf)
+                                val label = "WARP (${genOptions.regionMode.tag}) • $ep"
+                                WarpConfigManager.saveConfig(this@MainActivity, conf)
+                                WarpConfigManager.addWarpToHistory(this@MainActivity, conf, label)
+                                WarpConfigManager.setMasqueMode(this@MainActivity, false)
+                                refreshList()
+                                updateM3State()
+                                Toast.makeText(this@MainActivity, "Новый конфиг WARP добавлен ($ep)", Toast.LENGTH_SHORT).show()
+                                if (WarpVpnService.isRunning.value) {
+                                    WarpVpnService.restartSafely(this@MainActivity)
+                                }
+                            } else {
+                                Toast.makeText(this@MainActivity, "Ошибка генерации: ${res.exceptionOrNull()?.message}", Toast.LENGTH_SHORT).show()
+                            }
+                        } catch (e: Exception) {
+                            Log.e(TAG, "Error generating WARP config", e)
+                            Toast.makeText(this@MainActivity, "Ошибка генерации: ${e.message}", Toast.LENGTH_SHORT).show()
+                        } finally {
+                            if (!isFinishing && !isDestroyed) {
+                                genBtn.isEnabled = true
+                                genBtn.text = "Сгенерировать"
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -1713,41 +1798,33 @@ class MainActivity : BaseActivity() {
     }
 
     private fun showWarpGenOptionsDialog() {
-        val items = arrayOf(
-            "🛡️ Сгенерировать AmneziaWG 3.1 (Усиленный)",
-            "📦 Сгенерировать AmneziaWG 3.0"
-        )
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle("Генерация Cloudflare WARP")
-            .setItems(items) { _, which ->
-                lifecycleScope.launch {
-                    try {
-                        Toast.makeText(this@MainActivity, "Генерация конфигурации...", Toast.LENGTH_SHORT).show()
-                        val ver = if (which == 0) "3.1" else "3.0"
-                        val res = io.github.dovecoteescapee.byedpi.warp.WarpGenerator.generateConfig()
-                        if (isFinishing || isDestroyed) return@launch
-                        if (res.isSuccess) {
-                            val prof = res.getOrThrow()
-                            val awgConf = prof.toAmneziaWgConfig(ver)
-                            WarpConfigManager.saveConfig(this@MainActivity, awgConf)
-                            WarpConfigManager.setMasqueMode(this@MainActivity, false)
-                            Toast.makeText(this@MainActivity, "🛡️ AWG $ver успешно создан и применен!", Toast.LENGTH_LONG).show()
-                            updateM3State()
-                            if (WarpVpnService.isRunning.value) {
-                                WarpVpnService.stop(this@MainActivity)
-                                delay(500)
-                                WarpVpnService.start(this@MainActivity)
-                            }
-                        } else {
-                            Toast.makeText(this@MainActivity, "Ошибка генерации AWG: ${res.exceptionOrNull()?.message}", Toast.LENGTH_SHORT).show()
+        io.github.dovecoteescapee.byedpi.warp.WarpGenOptionsDialog.show(this) { genOptions ->
+            lifecycleScope.launch {
+                try {
+                    Toast.makeText(this@MainActivity, "Генерация конфигурации...", Toast.LENGTH_SHORT).show()
+                    val res = io.github.dovecoteescapee.byedpi.warp.WarpGenerator.generateConfig(genOptions)
+                    if (isFinishing || isDestroyed) return@launch
+                    if (res.isSuccess) {
+                        val prof = res.getOrThrow()
+                        val awgConf = prof.toAmneziaWgConfig()
+                        val ep = WarpConfigManager.extractEndpoint(awgConf)
+                        val label = "WARP (${genOptions.regionMode.tag}) • $ep"
+                        WarpConfigManager.saveConfig(this@MainActivity, awgConf)
+                        WarpConfigManager.addWarpToHistory(this@MainActivity, awgConf, label)
+                        WarpConfigManager.setMasqueMode(this@MainActivity, false)
+                        Toast.makeText(this@MainActivity, "WARP (${genOptions.regionMode.tag}) успешно создан!", Toast.LENGTH_LONG).show()
+                        updateM3State()
+                        if (WarpVpnService.isRunning.value) {
+                            WarpVpnService.restartSafely(this@MainActivity)
                         }
-                    } catch (e: Exception) {
-                        Log.e(TAG, "Error generating AWG config", e)
+                    } else {
+                        Toast.makeText(this@MainActivity, "Ошибка генерации: ${res.exceptionOrNull()?.message}", Toast.LENGTH_SHORT).show()
                     }
+                } catch (e: Exception) {
+                    Log.e(TAG, "Error generating AWG config", e)
                 }
             }
-            .setNegativeButton("Отмена", null)
-            .show()
+        }
     }
 
     private var selectedHomeMode: String = "warp"
@@ -1783,32 +1860,41 @@ class MainActivity : BaseActivity() {
         }
 
         binding.m3StatusCircle.setOnClickListener {
-            val isAnyRunningNow = appStatus.first == AppStatus.Running ||
-                WarpVpnService.isRunning.value ||
-                VlessVpnService.isRunning.value ||
-                TgWsProxyService.isRunning.value
+            val isSelectedRunning = when (selectedHomeMode) {
+                "byedpi" -> appStatus.first == AppStatus.Running
+                "vless" -> VlessVpnService.isRunning.value
+                "tg" -> TgWsProxyService.isRunning.value
+                else -> WarpVpnService.isRunning.value
+            }
             val warpStatusNow = WarpVpnService.connectionStatus.value
-            val isWarpConnecting = !WarpVpnService.isRunning.value && (
+            val isWarpConnecting = selectedHomeMode == "warp" && !WarpVpnService.isRunning.value && (
                 warpStatusNow.contains("Подключ", ignoreCase = true) ||
                     warpStatusNow.contains("Запуск", ignoreCase = true) ||
                     warpStatusNow.contains("Попытка", ignoreCase = true)
                 )
 
-            if (isAnyRunningNow) {
-                disconnectAllServices()
-                return@setOnClickListener
-            }
             if (isWarpConnecting) {
                 WarpVpnService.stop(this)
                 Toast.makeText(this, "Подключение WARP отменено", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
 
-            when (selectedHomeMode) {
-                "byedpi" -> toggleByeDpi()
-                "vless" -> toggleVless()
-                "tg" -> toggleTgProxy()
-                else -> toggleWarp()
+            // Каждый режим (включая одновременный запуск WARP + TG Proxy) переключается независимо:
+            // нажатие на главную кнопку включает или выключает именно выбранный на переключателе режим.
+            if (isSelectedRunning) {
+                when (selectedHomeMode) {
+                    "byedpi" -> ServiceManager.stop(this)
+                    "vless" -> VlessVpnService.stop(this)
+                    "tg" -> TgWsProxyService.stop(this)
+                    else -> WarpVpnService.stop(this)
+                }
+            } else {
+                when (selectedHomeMode) {
+                    "byedpi" -> toggleByeDpi()
+                    "vless" -> toggleVless()
+                    "tg" -> toggleTgProxy()
+                    else -> toggleWarp()
+                }
             }
         }
 
@@ -1890,17 +1976,27 @@ class MainActivity : BaseActivity() {
         }
 
         binding.btnHomeTgOpen.setOnClickListener {
-            if (!TgWsProxyService.isRunning.value) {
-                TgWsProxyService.start(this)
-            }
-            val secret = TgWsProxyService.getEffectiveSecret(this)
-            val tgUri = Uri.parse("tg://proxy?server=127.0.0.1&port=1443&secret=$secret")
-            try {
-                startActivity(Intent(Intent.ACTION_VIEW, tgUri))
-            } catch (_: Exception) {
-                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("Telegram Proxy", tgUri.toString()))
-                Toast.makeText(this, R.string.tg_proxy_copied, Toast.LENGTH_LONG).show()
+            lifecycleScope.launch {
+                if (!TgWsProxyService.isRunning.value) {
+                    TgWsProxyService.start(this@MainActivity)
+                    // Ждём до 2 секунд, пока изолированный процесс :tgproxy сгенерирует effectiveSecret
+                    for (i in 0 until 20) {
+                        if (TgWsProxyService.isRunning.value && TgWsProxyService.getEffectiveSecret(this@MainActivity).isNotBlank()) {
+                            break
+                        }
+                        delay(100)
+                    }
+                }
+                val secret = TgWsProxyService.getEffectiveSecret(this@MainActivity)
+                    .ifBlank { getTgProxyBaseSecret() }
+                val tgUri = Uri.parse("tg://proxy?server=127.0.0.1&port=1443&secret=$secret")
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, tgUri))
+                } catch (_: Exception) {
+                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("Telegram Proxy", tgUri.toString()))
+                    Toast.makeText(this@MainActivity, R.string.tg_proxy_copied, Toast.LENGTH_LONG).show()
+                }
             }
         }
 
@@ -1912,11 +2008,12 @@ class MainActivity : BaseActivity() {
 
     private fun formatSpeedTestMbps(mbps: Double?): String {
         if (mbps == null || !mbps.isFinite() || mbps <= 0.0) return "—"
-        return if (mbps >= 100.0) {
-            String.format(java.util.Locale.US, "%.0f Мбит/с", mbps)
+        val num = if (mbps >= 100.0) {
+            String.format(java.util.Locale.US, "%.0f", mbps)
         } else {
-            String.format(java.util.Locale.US, "%.1f Мбит/с", mbps)
+            String.format(java.util.Locale.US, "%.1f", mbps)
         }
+        return getString(R.string.speedtest_unit_mbps, num)
     }
 
     private fun toggleHomeSpeedTest() {
@@ -1924,18 +2021,18 @@ class MainActivity : BaseActivity() {
         if (running) {
             speedTestJob?.cancel()
             speedTestJob = null
-            binding.btnHomeSpeedtest.text = "Тест"
+            binding.btnHomeSpeedtest.text = getString(R.string.speedtest_btn_start)
             binding.progressHomeSpeedtest.visibility = View.GONE
-            binding.tvSpeedtestStatus.text = "Проверка остановлена"
+            binding.tvSpeedtestStatus.text = getString(R.string.speedtest_stopped)
             io.github.dovecoteescapee.byedpi.utility.ExpressiveMotion.springPop(binding.btnHomeSpeedtest, 0.92f)
             return
         }
 
-        binding.btnHomeSpeedtest.text = "Стоп"
+        binding.btnHomeSpeedtest.text = getString(R.string.speedtest_btn_stop)
         binding.tvSpeedtestPing.text = "..."
         binding.tvSpeedtestDown.text = "—"
         binding.tvSpeedtestUp.text = "—"
-        binding.tvSpeedtestStatus.text = "Подготовка..."
+        binding.tvSpeedtestStatus.text = getString(R.string.speedtest_preparing)
         binding.progressHomeSpeedtest.visibility = View.VISIBLE
         binding.progressHomeSpeedtest.setProgressCompat(5, true)
         io.github.dovecoteescapee.byedpi.utility.ExpressiveMotion.springPop(binding.btnHomeSpeedtest, 0.92f)
@@ -1948,7 +2045,7 @@ class MainActivity : BaseActivity() {
                         binding.tvSpeedtestStatus.text = prog.statusText
                         binding.progressHomeSpeedtest.setProgressCompat(prog.percent, true)
                         if (prog.pingMs != null) {
-                            binding.tvSpeedtestPing.text = "${prog.pingMs} мс"
+                            binding.tvSpeedtestPing.text = getString(R.string.speedtest_unit_ms, prog.pingMs)
                         }
                         if (prog.downloadMbps != null) {
                             binding.tvSpeedtestDown.text = formatSpeedTestMbps(prog.downloadMbps)
@@ -1959,11 +2056,11 @@ class MainActivity : BaseActivity() {
                     }
                 }
                 if (isFinishing || isDestroyed) return@launch
-                binding.tvSpeedtestPing.text = res.pingMs?.let { "$it мс" } ?: "—"
+                binding.tvSpeedtestPing.text = res.pingMs?.let { getString(R.string.speedtest_unit_ms, it) } ?: "—"
                 binding.tvSpeedtestDown.text = formatSpeedTestMbps(res.downloadMbps)
                 binding.tvSpeedtestUp.text = formatSpeedTestMbps(res.uploadMbps)
                 binding.tvSpeedtestStatus.text = if (res.pingMs == null && res.downloadMbps == null) {
-                    "Нет ответа от серверов (${res.routeLabel})"
+                    getString(R.string.speedtest_no_response, res.routeLabel)
                 } else {
                     "${res.routeLabel} • ${res.serverName}"
                 }
@@ -1971,11 +2068,11 @@ class MainActivity : BaseActivity() {
                 // cancelled by user or lifecycle
             } catch (e: Exception) {
                 if (!isFinishing && !isDestroyed) {
-                    binding.tvSpeedtestStatus.text = "Ошибка: ${e.message ?: "нет сети"}"
+                    binding.tvSpeedtestStatus.text = "${e.message ?: "error"}"
                 }
             } finally {
                 if (!isFinishing && !isDestroyed) {
-                    binding.btnHomeSpeedtest.text = "Тест"
+                    binding.btnHomeSpeedtest.text = getString(R.string.speedtest_btn_start)
                     binding.progressHomeSpeedtest.visibility = View.GONE
                     io.github.dovecoteescapee.byedpi.utility.ExpressiveMotion.springPop(binding.btnHomeSpeedtest, 0.94f)
                 }
@@ -2017,6 +2114,7 @@ class MainActivity : BaseActivity() {
 
     private fun setupM3Interface() {
         TgWsProxyService.initSecret(this)
+        TgWsProxyService.ensureStateReceiver(this)
         WarpConfigManager.init(this)
         VlessVpnService.ensureStateReceiver(this)
         setupCleanHomeM3()
@@ -2297,28 +2395,34 @@ class MainActivity : BaseActivity() {
                 .show()
         }
 
-        // TV & D-Pad Remote Navigation
-        TvNavigationHelper.setupCardFocus(binding.m3HeroCard)
-        TvNavigationHelper.setupCardFocus(binding.m3CardByedpi) { toggleByeDpi() }
-        TvNavigationHelper.setupCardFocus(binding.m3CardWarp) { toggleWarp() }
-        TvNavigationHelper.setupCardFocus(binding.m3CardVless) { toggleVless() }
-        TvNavigationHelper.setupCardFocus(binding.m3CardTg) { toggleTgProxy() }
-        TvNavigationHelper.setupCardFocus(binding.m3CardAdvanced) {
-            startActivity(Intent(this, UnifiedSettingsActivity::class.java))
-        }
-        TvNavigationHelper.setupCardFocus(binding.m3CardSplitTunnel) {
-            startActivity(Intent(this, io.github.dovecoteescapee.byedpi.splittunnel.SplitTunnelActivity::class.java))
-        }
-
+        // TV & D-Pad Remote Navigation (адаптация нового главного экрана под Android TV)
+        binding.m3HeroCard.isFocusable = false
+        binding.m3HeroCard.isClickable = false
+        TvNavigationHelper.setupCardFocus(binding.m3StatusCircle)
         TvNavigationHelper.setupButtonFocus(binding.m3BtnDisconnectAll)
-        TvNavigationHelper.setupButtonFocus(binding.m3BtnWarpModeMasque)
-        TvNavigationHelper.setupButtonFocus(binding.m3BtnWarpModeAwg)
-        TvNavigationHelper.setupButtonFocus(binding.m3BtnWarpPing)
-        TvNavigationHelper.setupButtonFocus(binding.m3BtnWarpTgFix)
-        TvNavigationHelper.setupButtonFocus(binding.m3BtnWarpNotWorking)
-        TvNavigationHelper.setupButtonFocus(binding.m3BtnVlessServers)
-        TvNavigationHelper.setupButtonFocus(binding.m3BtnTgOpen)
-        TvNavigationHelper.setupButtonFocus(binding.m3BtnTgChannel)
+        TvNavigationHelper.setupButtonFocus(binding.segModeByedpi)
+        TvNavigationHelper.setupButtonFocus(binding.segModeWarp)
+        TvNavigationHelper.setupButtonFocus(binding.segModeVless)
+        TvNavigationHelper.setupButtonFocus(binding.segModeTg)
+        TvNavigationHelper.setupButtonFocus(binding.rowHomeWarpLoader)
+        TvNavigationHelper.setupButtonFocus(binding.rowHomeWarpConfig)
+        TvNavigationHelper.setupButtonFocus(binding.btnHomeWarpProtoAwg)
+        TvNavigationHelper.setupButtonFocus(binding.btnHomeWarpProtoMasque)
+        TvNavigationHelper.setupButtonFocus(binding.btnHomeWarpPreset)
+        TvNavigationHelper.setupButtonFocus(binding.rowHomeByedpiStrategy)
+        TvNavigationHelper.setupButtonFocus(binding.btnHomeByedpiAuto)
+        TvNavigationHelper.setupButtonFocus(binding.rowHomeVlessServer)
+        TvNavigationHelper.setupButtonFocus(binding.btnHomeVlessOpen)
+        TvNavigationHelper.setupButtonFocus(binding.btnHomeTgOpen)
+        TvNavigationHelper.setupButtonFocus(binding.btnHomeSpeedtest)
+        TvNavigationHelper.setupButtonFocus(binding.navHome)
+        TvNavigationHelper.setupButtonFocus(binding.navSettings)
+        TvNavigationHelper.setupButtonFocus(binding.navCore)
+        TvNavigationHelper.setupButtonFocus(binding.navAppearance)
+
+        if (TvNavigationHelper.isTv(this)) {
+            binding.m3StatusCircle.post { binding.m3StatusCircle.requestFocus() }
+        }
 
         lifecycleScope.launch {
             while (true) {
@@ -2486,7 +2590,16 @@ class MainActivity : BaseActivity() {
             if (isWarpRunning) activeList.add("WARP v${activeLoader.versionName}")
             if (isVlessRunning) activeList.add("VLESS")
             if (isTgRunning) activeList.add("TG")
+            val isWinter = io.github.dovecoteescapee.byedpi.utility.AppearanceManager.isWinterMode(this)
             binding.m3StatusSubtitle.text = activeList.joinToString(" • ")
+            binding.tvHomeHeroHint.text = getString(
+                when {
+                    isSelectedModeRunning && isWinter -> R.string.home_tap_to_disconnect_winter
+                    isSelectedModeRunning -> R.string.home_tap_to_disconnect
+                    isWinter -> R.string.home_tap_to_connect_winter
+                    else -> R.string.home_tap_to_connect
+                }
+            )
             binding.m3BtnDisconnectAll.visibility = if (isSelectedModeRunning && activeList.size == 1) View.GONE else View.VISIBLE
         } else {
             io.github.dovecoteescapee.byedpi.utility.ExpressiveMotion.morphHeroButton(
@@ -2505,15 +2618,26 @@ class MainActivity : BaseActivity() {
                     binding.m3StatusIcon, R.drawable.ic_shield_off_24, ColorStateList.valueOf(colorOnSurface)
                 )
             }
-            binding.m3StatusTitle.text = if (isHeroConnecting) "Подключение..." else getString(R.string.m3_status_unprotected)
+            binding.m3StatusTitle.text = if (isHeroConnecting) getString(R.string.home_connecting) else getString(R.string.m3_status_unprotected)
             binding.m3StatusTitle.setTextColor(colorOnSurface)
             binding.m3StatusSubtitle.text = when (selectedHomeMode) {
                 "byedpi" -> "ByeDPI"
                 "vless" -> "VLESS"
                 "tg" -> "TG Proxy"
-                else -> "WARP • загрузчик ${activeLoader.versionName}"
+                else -> getString(R.string.home_warp_subtitle_loader, activeLoader.versionName)
             }
+            val isWinter = io.github.dovecoteescapee.byedpi.utility.AppearanceManager.isWinterMode(this)
+            binding.tvHomeHeroHint.text = getString(
+                if (isWinter) R.string.home_tap_to_connect_winter else R.string.home_tap_to_connect
+            )
             binding.m3BtnDisconnectAll.visibility = View.GONE
+        }
+
+        binding.tvHomeModeHint.text = when (selectedHomeMode) {
+            "byedpi" -> getString(R.string.home_mode_hint_byedpi)
+            "vless" -> getString(R.string.home_mode_hint_vless)
+            "tg" -> getString(R.string.home_mode_hint_tg)
+            else -> getString(R.string.home_mode_hint_warp)
         }
 
         // Обновление контекстной карточки под выбранный режим (без ViewOverlay-наложений)
@@ -2538,7 +2662,7 @@ class MainActivity : BaseActivity() {
         binding.tvHomeWarpLoaderVal.text = "v${activeLoader.versionName} — ${activeLoader.shortDescription.substringBefore("•").trim()}"
         val warpEp = WarpConfigManager.extractEndpoint(WarpConfigManager.currentConfig.value)
         val warpHistoryCount = WarpConfigManager.getWarpHistory(this).size.coerceAtLeast(1)
-        binding.tvHomeWarpConfigVal.text = "$warpEp ($warpHistoryCount в списке)"
+        binding.tvHomeWarpConfigVal.text = getString(R.string.home_warp_config_count, warpEp, warpHistoryCount)
 
         val isMasqueHome = activeCaps.supportsMasque && WarpConfigManager.isMasqueMode(this)
         val expectedHomeProtoId = if (isMasqueHome) R.id.btn_home_warp_proto_masque else R.id.btn_home_warp_proto_awg
@@ -2550,12 +2674,12 @@ class MainActivity : BaseActivity() {
             binding.tvHomeWarpProtoNote.visibility = View.GONE
         } else {
             binding.tvHomeWarpProtoNote.visibility = View.VISIBLE
-            binding.tvHomeWarpProtoNote.text = "Только AWG в v${activeLoader.versionName}"
+            binding.tvHomeWarpProtoNote.text = getString(R.string.home_warp_only_awg, activeLoader.versionName)
         }
 
         binding.rowHomeWarpPresetBox.alpha = if (activeCaps.supportsJunkPresets) 1.0f else 0.48f
         if (!activeCaps.supportsJunkPresets) {
-            binding.tvHomeWarpPresetVal.text = "Недоступно в загрузчике v${activeLoader.versionName}"
+            binding.tvHomeWarpPresetVal.text = getString(R.string.home_warp_preset_unavailable, activeLoader.versionName)
         } else {
             val (jc, jmin, jmax) = WarpConfigManager.extractJunkParams(WarpConfigManager.currentConfig.value)
             val preset = WarpConfigManager.getCurrentJunkPreset(this)

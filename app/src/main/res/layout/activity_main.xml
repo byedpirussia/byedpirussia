@@ -19,9 +19,9 @@
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
-            app:title="ByeDPI Россия"
+            app:title="@string/app_name"
             app:titleTextAppearance="@style/TextAppearance.Material3.TitleLarge"
-            app:subtitle="1.7.3"
+            app:subtitle="1.7.4"
             app:subtitleTextAppearance="@style/TextAppearance.Material3.BodySmall" />
     </com.google.android.material.appbar.AppBarLayout>
 
@@ -57,6 +57,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:layout_marginBottom="20dp"
+                android:descendantFocusability="afterDescendants"
+                android:focusable="false"
                 app:cardBackgroundColor="@android:color/transparent"
                 app:cardCornerRadius="0dp"
                 app:cardElevation="0dp"
@@ -134,9 +136,18 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="WARP • загрузчик 1.7.3"
+                        android:text="WARP • 1.7.4"
                         android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/tv_home_hero_hint"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="@string/home_tap_to_connect"
+                        android:textColor="?attr/colorOutline"
+                        android:textSize="12sp" />
 
                     <!-- Спокойная телеметрия в одну строку без коробок -->
                     <LinearLayout
@@ -286,6 +297,17 @@
                     android:textSize="12sp" />
             </com.google.android.material.button.MaterialButtonToggleGroup>
 
+            <TextView
+                android:id="@+id/tv_home_mode_hint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="-6dp"
+                android:layout_marginBottom="12dp"
+                android:gravity="center"
+                android:text="@string/home_mode_hint_warp"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="12sp" />
+
             <!-- 3. ПЛОСКАЯ КОНТЕКСТНАЯ КАРТОЧКА РЕЖИМА (БЕЗ КАРТОЧЕК-В-КАРТОЧКАХ И БЕЗ ПРОКСИ-ШЛЮЗА) -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/m3_context_card"
@@ -330,7 +352,7 @@
                                 <TextView
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:text="Загрузчик WARP"
+                                    android:text="@string/home_warp_loader_label"
                                     android:textColor="?attr/colorOnSurfaceVariant"
                                     android:textSize="12sp" />
 
@@ -339,7 +361,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="2dp"
-                                    android:text="v1.7.3 — Текущий"
+                                    android:text="v1.7.4 — Текущий"
                                     android:textColor="?attr/colorOnSurface"
                                     android:textSize="14sp"
                                     android:textStyle="bold" />
@@ -379,7 +401,7 @@
                                 <TextView
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:text="Конфиг"
+                                    android:text="@string/home_warp_config_label"
                                     android:textColor="?attr/colorOnSurfaceVariant"
                                     android:textSize="12sp" />
 
@@ -427,7 +449,7 @@
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
                                     android:layout_weight="1"
-                                    android:text="Протокол"
+                                    android:text="@string/home_warp_protocol_label"
                                     android:textColor="?attr/colorOnSurfaceVariant"
                                     android:textSize="12sp" />
 
@@ -494,7 +516,7 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:minHeight="44dp"
-                                android:text="Не работает WARP? Нажми сюда!"
+                                android:text="@string/home_warp_not_working_btn"
                                 android:textAllCaps="false"
                                 android:textSize="13sp"
                                 app:cornerRadius="16dp" />
@@ -540,7 +562,7 @@
                                 <TextView
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:text="Стратегия"
+                                    android:text="@string/home_byedpi_strategy_label"
                                     android:textColor="?attr/colorOnSurfaceVariant"
                                     android:textSize="12sp" />
 
@@ -579,7 +601,7 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:minHeight="44dp"
-                                android:text="Конструктор и подбор стратегии"
+                                android:text="@string/home_byedpi_constructor_btn"
                                 android:textAllCaps="false"
                                 android:textSize="13sp"
                                 app:cornerRadius="16dp" />
@@ -615,7 +637,7 @@
                                 <TextView
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:text="Сервер VLESS"
+                                    android:text="@string/home_vless_server_label"
                                     android:textColor="?attr/colorOnSurfaceVariant"
                                     android:textSize="12sp" />
 
@@ -654,7 +676,7 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:minHeight="44dp"
-                                android:text="Открыть список серверов"
+                                android:text="@string/home_vless_open_list_btn"
                                 android:textAllCaps="false"
                                 android:textSize="13sp"
                                 app:cornerRadius="16dp" />
@@ -710,7 +732,7 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:minHeight="44dp"
-                                android:text="Подключить в Telegram"
+                                android:text="@string/home_tg_open_btn"
                                 android:textAllCaps="false"
                                 android:textSize="13sp"
                                 app:cornerRadius="16dp" />
@@ -755,7 +777,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Проверка скорости"
+                                android:text="@string/speedtest_title"
                                 android:textColor="?attr/colorOnSurface"
                                 android:textSize="14sp"
                                 android:textStyle="bold" />
@@ -765,7 +787,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="Пинг, скачивание и отдача"
+                                android:text="@string/speedtest_idle"
                                 android:textColor="?attr/colorOnSurfaceVariant"
                                 android:textSize="12sp" />
                         </LinearLayout>
@@ -780,7 +802,7 @@
                             android:minWidth="88dp"
                             android:minHeight="38dp"
                             android:paddingHorizontal="16dp"
-                            android:text="Тест"
+                            android:text="@string/speedtest_btn_start"
                             android:textAllCaps="false"
                             android:textSize="13sp"
                             app:cornerRadius="19dp" />
@@ -830,7 +852,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="Пинг"
+                                android:text="@string/speedtest_ping_label"
                                 android:textColor="?attr/colorOnSurfaceVariant"
                                 android:textSize="11sp" />
                         </LinearLayout>
@@ -855,7 +877,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="↓ Скачивание"
+                                android:text="@string/speedtest_down_label"
                                 android:textColor="?attr/colorOnSurfaceVariant"
                                 android:textSize="11sp" />
                         </LinearLayout>
@@ -880,7 +902,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="↑ Отдача"
+                                android:text="@string/speedtest_up_label"
                                 android:textColor="?attr/colorOnSurfaceVariant"
                                 android:textSize="11sp" />
                         </LinearLayout>

@@ -128,20 +128,24 @@ class UnifiedSettingsActivity : BaseActivity() {
         }
 
         binding.btnAwgGenExt.setOnClickListener {
-            binding.btnAwgGenExt.isEnabled = false
-            lifecycleScope.launch {
-                val res = WarpGenerator.generateConfig()
-                binding.btnAwgGenExt.isEnabled = true
-                res.onSuccess { profile ->
-                    val conf = profile.toAmneziaWgConfig()
-                    WarpConfigManager.saveConfig(this@UnifiedSettingsActivity, conf)
-                    WarpConfigManager.addWarpToHistory(this@UnifiedSettingsActivity, conf, "API")
-                    updateWarpPresetInfo()
-                    renderWarpTunnelsList()
-                    Toast.makeText(this@UnifiedSettingsActivity, "Новый WARP сгенерирован!", Toast.LENGTH_SHORT).show()
-                    restartWarpIfRunning()
-                }.onFailure { err ->
-                    Toast.makeText(this@UnifiedSettingsActivity, err.message ?: "Ошибка", Toast.LENGTH_LONG).show()
+            io.github.dovecoteescapee.byedpi.warp.WarpGenOptionsDialog.show(this) { genOptions ->
+                binding.btnAwgGenExt.isEnabled = false
+                lifecycleScope.launch {
+                    val res = WarpGenerator.generateConfig(genOptions)
+                    binding.btnAwgGenExt.isEnabled = true
+                    res.onSuccess { profile ->
+                        val conf = profile.toAmneziaWgConfig()
+                        val ep = WarpConfigManager.extractEndpoint(conf)
+                        val label = "WARP (${genOptions.regionMode.tag}) • $ep"
+                        WarpConfigManager.saveConfig(this@UnifiedSettingsActivity, conf)
+                        WarpConfigManager.addWarpToHistory(this@UnifiedSettingsActivity, conf, label)
+                        updateWarpPresetInfo()
+                        renderWarpTunnelsList()
+                        Toast.makeText(this@UnifiedSettingsActivity, "Новый WARP (${genOptions.regionMode.tag}) сгенерирован!", Toast.LENGTH_SHORT).show()
+                        restartWarpIfRunning()
+                    }.onFailure { err ->
+                        Toast.makeText(this@UnifiedSettingsActivity, err.message ?: "Ошибка", Toast.LENGTH_LONG).show()
+                    }
                 }
             }
         }
@@ -279,7 +283,7 @@ class UnifiedSettingsActivity : BaseActivity() {
             }
             sv.addView(tv)
             MaterialAlertDialogBuilder(this)
-                .setTitle("📖 Инструкция (1.7.3)")
+                .setTitle("📖 Инструкция (1.7.4)")
                 .setView(sv)
                 .setPositiveButton("Понятно", null)
                 .show()

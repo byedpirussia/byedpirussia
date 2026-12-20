@@ -433,4 +433,41 @@
     <string name="nav_settings">تنظیمات</string>
     <string name="nav_core">هسته</string>
     <string name="nav_appearance">ظاهر</string>
+
+    <!-- v1.7.4 Clean Home M3 Expressive & SpeedTest -->
+    <string name="home_tap_to_connect">برای اتصال روی سپر بزنید</string>
+    <string name="home_tap_to_disconnect">برای قطع اتصال روی سپر بزنید</string>
+    <string name="home_tap_to_connect_winter">برای اتصال روی درخت بزنید</string>
+    <string name="home_tap_to_disconnect_winter">برای قطع اتصال روی درخت بزنید</string>
+    <string name="home_connecting">در حال اتصال…</string>
+    <string name="home_mode_hint_warp">تونل کامل VPN از طریق کلودفلر</string>
+    <string name="home_mode_hint_byedpi">دور زدن محلی فیلتر بدون VPN</string>
+    <string name="home_mode_hint_vless">اتصال از طریق سرور یا اشتراک VLESS</string>
+    <string name="home_mode_hint_tg">پروکسی محلی فقط برای تلگرام</string>
+    <string name="home_warp_loader_label">نسخه لودر WARP</string>
+    <string name="home_warp_config_label">کانفیگ</string>
+    <string name="home_warp_config_count">%1$s (%2$d در لیست)</string>
+    <string name="home_warp_protocol_label">پروتکل</string>
+    <string name="home_warp_only_awg">فقط AWG در نسخه v%1$s</string>
+    <string name="home_warp_not_working_btn">WARP کار نمی‌کند؟ اینجا بزنید!</string>
+    <string name="home_warp_preset_unavailable">در لودر v%1$s پشتیبانی نمی‌شود</string>
+    <string name="home_warp_subtitle_loader">WARP • لودر %1$s</string>
+    <string name="home_byedpi_strategy_label">استراتژی</string>
+    <string name="home_byedpi_constructor_btn">سازنده و انتخاب خودکار استراتژی</string>
+    <string name="home_vless_server_label">سرور VLESS</string>
+    <string name="home_vless_open_list_btn">باز کردن لیست سرورها</string>
+    <string name="home_tg_open_btn">اتصال در تلگرام</string>
+
+    <string name="speedtest_title">تست سرعت</string>
+    <string name="speedtest_idle">پینگ، دانلود و آپلود</string>
+    <string name="speedtest_btn_start">شروع</string>
+    <string name="speedtest_btn_stop">توقف</string>
+    <string name="speedtest_stopped">تست متوقف شد</string>
+    <string name="speedtest_preparing">در حال آماده‌سازی…</string>
+    <string name="speedtest_ping_label">پینگ</string>
+    <string name="speedtest_down_label">↓ دانلود</string>
+    <string name="speedtest_up_label">↑ آپلود</string>
+    <string name="speedtest_no_response">پاسخی از سرورها دریافت نشد (%1$s)</string>
+    <string name="speedtest_unit_ms">%1$d ms</string>
+    <string name="speedtest_unit_mbps">%1$s Mbps</string>
 </resources>

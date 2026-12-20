@@ -42,8 +42,17 @@ object AppearanceManager {
     fun getThemeMode(context: Context): String =
         prefs(context).getString(KEY_THEME_MODE, "system") ?: "system"
 
-    fun setThemeMode(context: Context, mode: String) =
+    fun setThemeMode(context: Context, mode: String) {
         prefs(context).edit(commit = true) { putString(KEY_THEME_MODE, mode) }
+        // Синхронизируем старый ключ app_theme для обратной совместимости
+        val legacyMode = when (mode) {
+            "light" -> "light"
+            "dark", "amoled" -> "dark"
+            else -> "system"
+        }
+        androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
+            .edit().putString("app_theme", legacyMode).apply()
+    }
 
     fun getFontMode(context: Context): String =
         prefs(context).getString(KEY_FONT_MODE, "google_sans") ?: "google_sans"
@@ -84,8 +93,15 @@ object AppearanceManager {
     fun getLanguage(context: Context): String =
         prefs(context).getString(KEY_LANGUAGE, "system") ?: "system"
 
-    fun setLanguage(context: Context, lang: String) =
-        prefs(context).edit { putString(KEY_LANGUAGE, lang) }
+    fun setLanguage(context: Context, lang: String) {
+        prefs(context).edit(commit = true) { putString(KEY_LANGUAGE, lang) }
+        val locales = if (lang == "system") {
+            LocaleListCompat.getEmptyLocaleList()
+        } else {
+            LocaleListCompat.forLanguageTags(lang)
+        }
+        AppCompatDelegate.setApplicationLocales(locales)
+    }
 
     fun getCustomFontFile(context: Context): File =
         File(context.filesDir, "custom_font.ttf")
@@ -144,6 +160,18 @@ object AppearanceManager {
         val root = activity.window.decorView.findViewById<ViewGroup>(android.R.id.content) ?: return
         if (getThemeMode(activity) == "amoled") {
             activity.window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.BLACK))
+            if (root.childCount > 0) {
+                val topChild = root.getChildAt(0)
+                topChild.setBackgroundColor(Color.BLACK)
+                if (topChild is ViewGroup) {
+                    for (i in 0 until topChild.childCount) {
+                        val child = topChild.getChildAt(i)
+                        if (child is com.google.android.material.appbar.AppBarLayout) {
+                            child.setBackgroundColor(Color.BLACK)
+                        }
+                    }
+                }
+            }
         }
         val tf = getActiveTypeface(activity)
         val accent = getAccentColor(activity)

@@ -20,7 +20,7 @@ import io.github.dovecoteescapee.byedpi.R
 import io.github.dovecoteescapee.byedpi.databinding.ActivityAppearanceBinding
 import io.github.dovecoteescapee.byedpi.utility.AppearanceManager
 
-class AppearanceActivity : AppCompatActivity() {
+class AppearanceActivity : BaseActivity() {
 
     private lateinit var binding: ActivityAppearanceBinding
 
@@ -48,16 +48,11 @@ class AppearanceActivity : AppCompatActivity() {
         }
     }
 
-    override fun attachBaseContext(newBase: Context) {
-        val scaledConfig = AppearanceManager.applyFontScale(newBase, newBase.resources.configuration)
-        super.attachBaseContext(newBase.createConfigurationContext(scaledConfig))
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
+        AppearanceManager.applyThemeAndLocale(this)
         super.onCreate(savedInstanceState)
         binding = ActivityAppearanceBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        AppearanceManager.applyPostInflation(this)
 
         binding.toolbar.setNavigationOnClickListener { finish() }
         io.github.dovecoteescapee.byedpi.utility.BottomNavHelper.setup(
@@ -188,23 +183,30 @@ class AppearanceActivity : AppCompatActivity() {
     }
 
     private fun setupThemeChips() {
-        when (AppearanceManager.getThemeMode(this)) {
+        val initialMode = AppearanceManager.getThemeMode(this)
+        when (initialMode) {
             "light" -> binding.chipThemeLight.isChecked = true
             "dark" -> binding.chipThemeDark.isChecked = true
             "amoled" -> binding.chipThemeAmoled.isChecked = true
             else -> binding.chipThemeSystem.isChecked = true
         }
         binding.chipGroupTheme.setOnCheckedStateChangeListener { _, checkedIds ->
-            val mode = when (checkedIds.firstOrNull()) {
+            val checkedId = checkedIds.firstOrNull() ?: return@setOnCheckedStateChangeListener
+            val mode = when (checkedId) {
                 R.id.chip_theme_light -> "light"
                 R.id.chip_theme_dark -> "dark"
                 R.id.chip_theme_amoled -> "amoled"
                 else -> "system"
             }
-            AppearanceManager.setThemeMode(this, mode)
-            AppearanceManager.applyThemeAndLocale(this)
-            updatePreview()
-            showRestartBanner()
+            if (mode == AppearanceManager.getThemeMode(this)) return@setOnCheckedStateChangeListener
+            val anchorView = findViewById<View>(checkedId)
+            io.github.dovecoteescapee.byedpi.utility.ThemeRevealHelper.captureAndRecreate(
+                activity = this,
+                anchorView = anchorView
+            ) {
+                AppearanceManager.setThemeMode(this, mode)
+                AppearanceManager.applyThemeAndLocale(this)
+            }
         }
     }
 
@@ -230,21 +232,24 @@ class AppearanceActivity : AppCompatActivity() {
     }
 
     private fun setupLanguageChips() {
-        when (AppearanceManager.getLanguage(this)) {
+        val initialLang = AppearanceManager.getLanguage(this)
+        when (initialLang) {
             "ru" -> binding.chipLangRu.isChecked = true
             "en" -> binding.chipLangEn.isChecked = true
             "fa" -> binding.chipLangFa.isChecked = true
             else -> binding.chipLangSystem.isChecked = true
         }
         binding.chipGroupLang.setOnCheckedStateChangeListener { _, checkedIds ->
-            val lang = when (checkedIds.firstOrNull()) {
+            val checkedId = checkedIds.firstOrNull() ?: return@setOnCheckedStateChangeListener
+            val lang = when (checkedId) {
                 R.id.chip_lang_ru -> "ru"
                 R.id.chip_lang_en -> "en"
                 R.id.chip_lang_fa -> "fa"
                 else -> "system"
             }
+            if (lang == AppearanceManager.getLanguage(this)) return@setOnCheckedStateChangeListener
             AppearanceManager.setLanguage(this, lang)
-            showRestartBanner()
+            recreate()
         }
     }
 

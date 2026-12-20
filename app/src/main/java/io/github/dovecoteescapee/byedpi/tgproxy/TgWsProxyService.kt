@@ -37,9 +37,13 @@ class TgWsProxyService : Service() {
     companion object {
         const val ACTION_START = "io.github.dovecoteescapee.byedpi.tgproxy.START"
         const val ACTION_STOP = "io.github.dovecoteescapee.byedpi.tgproxy.STOP"
-        
+        const val ACTION_STATE_BROADCAST = "io.github.dovecoteescapee.byedpi.tgproxy.STATE_CHANGED"
+
         const val EXTRA_PORT = "EXTRA_PORT"
         const val EXTRA_SECRET = "EXTRA_SECRET"
+        private const val EXTRA_RUNNING = "EXTRA_RUNNING"
+        private const val EXTRA_STATS = "EXTRA_STATS"
+        private const val EXTRA_EFFECTIVE_SECRET = "EXTRA_EFFECTIVE_SECRET"
 
         private const val NOTIFICATION_ID = 202
         private const val CHANNEL_ID = "tg_ws_proxy_service_channel"
@@ -53,6 +57,35 @@ class TgWsProxyService : Service() {
 
         private val _effectiveSecret = MutableStateFlow<String?>(null)
         val effectiveSecret: StateFlow<String?> = _effectiveSecret
+
+        @Volatile
+        private var receiverRegistered = false
+
+        fun ensureStateReceiver(context: Context) {
+            if (receiverRegistered) return
+            synchronized(this) {
+                if (receiverRegistered) return
+                val appCtx = context.applicationContext
+                val receiver = object : android.content.BroadcastReceiver() {
+                    override fun onReceive(ctx: Context?, intent: Intent?) {
+                        if (intent?.action != ACTION_STATE_BROADCAST) return
+                        _isRunning.value = intent.getBooleanExtra(EXTRA_RUNNING, false)
+                        intent.getStringExtra(EXTRA_STATS)?.let { _trafficStats.value = it }
+                        intent.getStringExtra(EXTRA_EFFECTIVE_SECRET)?.takeIf { it.isNotBlank() }?.let {
+                            _effectiveSecret.value = it
+                        }
+                    }
+                }
+                val filter = android.content.IntentFilter(ACTION_STATE_BROADCAST)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    appCtx.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                } else {
+                    @Suppress("UnspecifiedRegisterReceiverFlag")
+                    appCtx.registerReceiver(receiver, filter)
+                }
+                receiverRegistered = true
+            }
+        }
 
         fun initSecret(context: Context) {
             if (_effectiveSecret.value.isNullOrBlank()) {
@@ -85,6 +118,7 @@ class TgWsProxyService : Service() {
         }
 
         fun start(context: Context, port: Int = 1443, secret: String = "") {
+            ensureStateReceiver(context)
             val finalSecret = if (secret.isNotBlank()) secret else context.getTgProxyBaseSecret()
             val intent = Intent(context, TgWsProxyService::class.java).apply {
                 action = ACTION_START
@@ -99,6 +133,7 @@ class TgWsProxyService : Service() {
         }
 
         fun stop(context: Context) {
+            ensureStateReceiver(context)
             val intent = Intent(context, TgWsProxyService::class.java).apply {
                 action = ACTION_STOP
             }
@@ -245,10 +280,12 @@ class TgWsProxyService : Service() {
                 try { NativeTgWsProxy.setBufferSizeKb(tgPrefs.getInt("buffer_kb", 64)) } catch (_: Throwable) {}
                 NativeTgWsProxy.setCfProxyCacheDir(cacheDir.absolutePath)
                 try {
+                    val userDomain = tgPrefs.getString("cf_user_domain", "") ?: ""
+                    val cfEnabled = tgPrefs.getBoolean("cf_enabled", false) || userDomain.isNotBlank()
                     NativeTgWsProxy.setCfProxyConfig(
-                        tgPrefs.getBoolean("cf_enabled", true),
-                        true,
-                        tgPrefs.getString("cf_user_domain", "") ?: ""
+                        cfEnabled,
+                        false,
+                        userDomain
                     )
                 } catch (_: Throwable) {}
                 try { NativeTgWsProxy.setDisableSecure(tgPrefs.getBoolean("disable_secure", false)) } catch (_: Throwable) {}
@@ -263,6 +300,7 @@ class TgWsProxyService : Service() {
                     setTgProxyEffectiveSecret(secretWithPrefix)
                     _effectiveSecret.value = secretWithPrefix
                     _isRunning.value = true
+                    publishState(true, _trafficStats.value, secretWithPrefix)
                     updateNotification("MTProto работает на порту $port")
                     Log.i(TAG, "Native MTProto proxy started on 127.0.0.1:$port, secret: $secretWithPrefix")
 
@@ -299,12 +337,25 @@ class TgWsProxyService : Service() {
                     val active = activeConns.toIntOrNull() ?: 0
                     val statStr = "${formatBytes(totalBytes)} / $active соед."
                     _trafficStats.value = statStr
+                    publishState(true, statStr, _effectiveSecret.value)
                     updateNotification("Трафик: $statStr")
                 } catch (e: Exception) {
                     Log.w(TAG, "Error fetching stats: ${e.message}")
                 }
             }
         }
+    }
+
+    private fun publishState(running: Boolean, stats: String, secret: String?) {
+        try {
+            sendBroadcast(
+                Intent(ACTION_STATE_BROADCAST)
+                    .setPackage(packageName)
+                    .putExtra(EXTRA_RUNNING, running)
+                    .putExtra(EXTRA_STATS, stats)
+                    .putExtra(EXTRA_EFFECTIVE_SECRET, secret ?: "")
+            )
+        } catch (_: Exception) {}
     }
 
     private fun updateNotification(text: String) {
@@ -326,6 +377,7 @@ class TgWsProxyService : Service() {
             }
             _isRunning.value = false
             _trafficStats.value = "0 B / 0 соед."
+            publishState(false, "0 B / 0 соед.", _effectiveSecret.value)
             stopInProgress = false
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()

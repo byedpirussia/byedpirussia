@@ -179,14 +179,19 @@ class VlessVpnService : VpnService() {
                     Log.i(TAG, "Starting VlessCore: id=${activeConfig.id}, proto=${activeConfig.protocol}, addr=${activeConfig.address}:${activeConfig.port}")
                     VlessCoreImpl.start(activeConfig, SOCKS_PORT, isBlockQuic)
 
-                    // Wait for local SOCKS5 port to bind
-                    for (i in 0 until 25) {
+                    // Wait for local SOCKS5 port to bind and fail cleanly if core did not start
+                    var socksReady = false
+                    for (i in 0 until 30) {
                         try {
-                            Socket().use { it.connect(InetSocketAddress("127.0.0.1", SOCKS_PORT), 100) }
+                            Socket().use { it.connect(InetSocketAddress("127.0.0.1", SOCKS_PORT), 120) }
+                            socksReady = true
                             break
                         } catch (_: Exception) {
                             delay(100)
                         }
+                    }
+                    if (!socksReady) {
+                        throw IllegalStateException("Ядро VLESS не открыло локальный порт $SOCKS_PORT — проверьте параметры сервера")
                     }
 
                     val mtu = if (isMtuClampExtra ?: ExperimentalConfigManager.isMtuClampEnabled(this@VlessVpnService)) 1280 else 1500
@@ -194,6 +199,7 @@ class VlessVpnService : VpnService() {
                         .setSession("VLESS: ${activeConfig.name}")
                         .addAddress("10.0.0.2", 30)
                         .addDnsServer("1.1.1.1")
+                        .addDnsServer("8.8.8.8")
                         .addRoute("0.0.0.0", 0)
                         .setMtu(mtu)
                         .setConfigureIntent(

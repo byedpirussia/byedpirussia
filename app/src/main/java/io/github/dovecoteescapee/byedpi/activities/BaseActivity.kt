@@ -21,15 +21,14 @@ abstract class BaseActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        if (savedInstanceState == null) {
-            AppearanceManager.applyThemeAndLocale(this)
-        }
+        AppearanceManager.applyThemeAndLocale(this)
         super.onCreate(savedInstanceState)
     }
 
     override fun onPostCreate(savedInstanceState: Bundle?) {
         super.onPostCreate(savedInstanceState)
         AppearanceManager.applyPostInflation(this)
+        io.github.dovecoteescapee.byedpi.utility.ThemeRevealHelper.playIfPending(this)
         if (this !is MainActivity && savedInstanceState == null) {
             val contentRoot = window.decorView.findViewById<android.view.ViewGroup>(android.R.id.content)
             findFirstScrollLinearLayout(contentRoot)?.let { listContainer ->

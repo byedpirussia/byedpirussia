@@ -39,7 +39,12 @@ data class VlessConfig(
     val chainHop1ConfigJson: String = "", // JSON serialized VlessConfig for hop
     val chainWarpConfigText: String = "", // AmneziaWG / WireGuard config text for WARP hop
     // Custom ByeDPI Desync Strategy for this server (Happ-style)
-    val desyncStrategyId: String = "" // e.g. "fake_split", "tls_rec", etc. Empty = default
+    val desyncStrategyId: String = "", // e.g. "fake_split", "tls_rec", etc. Empty = default
+    // Extra VLESS / Reality / TLS / gRPC params (Happ compatibility)
+    val spx: String = "", // Reality spiderX
+    val alpn: String = "", // Comma-separated ALPN (e.g. h2,http/1.1)
+    val headerType: String = "", // TCP headerType (e.g. http)
+    val grpcMode: String = "" // gRPC mode: gun or multi
 ) {
     companion object {
         private const val TAG = "VlessConfig"
@@ -87,7 +92,11 @@ data class VlessConfig(
                 chainMode = obj.optString("chainMode", ""),
                 chainHop1ConfigJson = obj.optString("chainHop1ConfigJson", ""),
                 chainWarpConfigText = obj.optString("chainWarpConfigText", ""),
-                desyncStrategyId = obj.optString("desyncStrategyId", "")
+                desyncStrategyId = obj.optString("desyncStrategyId", ""),
+                spx = obj.optString("spx", ""),
+                alpn = obj.optString("alpn", ""),
+                headerType = obj.optString("headerType", ""),
+                grpcMode = obj.optString("grpcMode", "")
             )
         }
 
@@ -152,16 +161,23 @@ data class VlessConfig(
                 val fragment = uri.fragment?.let { URLDecoder.decode(it, "UTF-8") } ?: host
 
                 val flow = uri.getQueryParameter("flow") ?: ""
-                val encryption = uri.getQueryParameter("encryption") ?: "none"
+                val encryption = uri.getQueryParameter("encryption")?.ifBlank { "none" } ?: "none"
                 val transport = uri.getQueryParameter("type") ?: "tcp"
                 val security = uri.getQueryParameter("security") ?: "none"
                 val sni = uri.getQueryParameter("sni") ?: uri.getQueryParameter("peer") ?: ""
                 val pbk = uri.getQueryParameter("pbk") ?: ""
                 val sid = uri.getQueryParameter("sid") ?: ""
+                val spx = uri.getQueryParameter("spx") ?: ""
                 val fp = uri.getQueryParameter("fp") ?: "chrome"
+                val alpn = uri.getQueryParameter("alpn") ?: ""
                 val path = uri.getQueryParameter("path") ?: ""
                 val wsHost = uri.getQueryParameter("host") ?: ""
                 val serviceName = uri.getQueryParameter("serviceName") ?: ""
+                val headerType = uri.getQueryParameter("headerType") ?: ""
+                val grpcMode = uri.getQueryParameter("mode") ?: ""
+                val allowInsecure = uri.getQueryParameter("allowInsecure") == "1" ||
+                    uri.getQueryParameter("allowInsecure").equals("true", ignoreCase = true) ||
+                    uri.getQueryParameter("insecure") == "1"
 
                 VlessConfig(
                     subscriptionUrl = subscriptionUrl,
@@ -181,7 +197,12 @@ data class VlessConfig(
                     path = path,
                     host = wsHost,
                     serviceName = serviceName,
-                    rawUri = trimmed
+                    allowInsecure = allowInsecure,
+                    rawUri = trimmed,
+                    spx = spx,
+                    alpn = alpn,
+                    headerType = headerType,
+                    grpcMode = grpcMode
                 )
             } catch (e: Exception) {
                 Log.e(TAG, "Error parsing VLESS", e)
@@ -389,6 +410,7 @@ data class VlessConfig(
             put("settings", JSONObject().apply {
                 put("auth", "noauth")
                 put("udp", true)
+                put("ip", "127.0.0.1")
             })
             put("sniffing", JSONObject().apply {
                 put("enabled", true)
@@ -397,6 +419,7 @@ data class VlessConfig(
                     put("tls")
                     put("quic")
                 })
+                put("routeOnly", false)
             })
         }
         inbounds.put(socksInbound)
@@ -775,7 +798,7 @@ data class VlessConfig(
                         val users = JSONArray().apply {
                             put(JSONObject().apply {
                                 put("id", uuid)
-                                put("encryption", encryption)
+                                put("encryption", encryption.ifBlank { "none" })
                                 if (flow.isNotBlank()) {
                                     put("flow", flow)
                                 }
@@ -788,32 +811,47 @@ data class VlessConfig(
                         put("vnext", vnextArray)
                     })
 
-                    // StreamSettings
+                    // StreamSettings (Happ-compatible: never force TLS when security=none)
                     val streamSettings = JSONObject()
-                    streamSettings.put("network", transport)
+                    val normalizedTransport = when (transport.lowercase()) {
+                        "splithttp" -> "xhttp"
+                        "raw" -> "tcp"
+                        "" -> "tcp"
+                        else -> transport.lowercase()
+                    }
+                    streamSettings.put("network", normalizedTransport)
 
                     val effectiveSecurity = when {
                         security.equals("reality", ignoreCase = true) || pbk.isNotBlank() -> "reality"
-                        security.equals("tls", ignoreCase = true) || sni.isNotBlank() || port == 443 -> "tls"
-                        else -> if (security.equals("none", ignoreCase = true)) "tls" else security
+                        security.equals("tls", ignoreCase = true) -> "tls"
+                        security.equals("none", ignoreCase = true) -> "none"
+                        security.isBlank() && (sni.isNotBlank() || port == 443) -> "tls"
+                        else -> "none"
                     }
 
-                    if (effectiveSecurity.equals("reality", ignoreCase = true)) {
+                    if (effectiveSecurity == "reality") {
                         streamSettings.put("security", "reality")
                         val realitySettings = JSONObject().apply {
                             if (sni.isNotBlank()) put("serverName", sni)
-                            if (fp.isNotBlank()) put("fingerprint", fp)
+                            put("fingerprint", fp.ifBlank { "chrome" })
                             if (pbk.isNotBlank()) put("publicKey", pbk)
-                            if (sid.isNotBlank()) put("shortId", sid)
+                            put("shortId", sid)
+                            if (spx.isNotBlank()) put("spiderX", spx)
                             put("show", false)
                         }
                         streamSettings.put("realitySettings", realitySettings)
-                    } else if (effectiveSecurity.equals("tls", ignoreCase = true)) {
+                    } else if (effectiveSecurity == "tls") {
                         streamSettings.put("security", "tls")
                         val tlsSettings = JSONObject().apply {
                             val serverName = if (sni.isNotBlank()) sni else if (host.isNotBlank()) host else address
                             put("serverName", serverName)
                             if (fp.isNotBlank()) put("fingerprint", fp)
+                            if (allowInsecure) put("allowInsecure", true)
+                            if (alpn.isNotBlank()) {
+                                val alpnArr = JSONArray()
+                                alpn.split(",").map { it.trim() }.filter { it.isNotEmpty() }.forEach { alpnArr.put(it) }
+                                if (alpnArr.length() > 0) put("alpn", alpnArr)
+                            }
                         }
                         streamSettings.put("tlsSettings", tlsSettings)
                     } else {
@@ -821,7 +859,29 @@ data class VlessConfig(
                     }
 
                     // Transport details
-                    when (transport.lowercase()) {
+                    when (normalizedTransport) {
+                        "tcp" -> {
+                            if (headerType.equals("http", ignoreCase = true)) {
+                                val tcpSettings = JSONObject().apply {
+                                    put("header", JSONObject().apply {
+                                        put("type", "http")
+                                        if (host.isNotBlank() || path.isNotBlank()) {
+                                            put("request", JSONObject().apply {
+                                                if (path.isNotBlank()) {
+                                                    put("path", JSONArray().apply { put(path) })
+                                                }
+                                                if (host.isNotBlank()) {
+                                                    put("headers", JSONObject().apply {
+                                                        put("Host", JSONArray().apply { put(host) })
+                                                    })
+                                                }
+                                            })
+                                        }
+                                    })
+                                }
+                                streamSettings.put("tcpSettings", tcpSettings)
+                            }
+                        }
                         "ws" -> {
                             val wsSettings = JSONObject().apply {
                                 if (path.isNotBlank()) put("path", path)
@@ -836,7 +896,7 @@ data class VlessConfig(
                         "grpc" -> {
                             val grpcSettings = JSONObject().apply {
                                 if (serviceName.isNotBlank()) put("serviceName", serviceName)
-                                put("multiMode", true)
+                                put("multiMode", grpcMode.equals("multi", ignoreCase = true))
                             }
                             streamSettings.put("grpcSettings", grpcSettings)
                         }
@@ -846,6 +906,13 @@ data class VlessConfig(
                                 if (host.isNotBlank()) put("host", host)
                             }
                             streamSettings.put("httpupgradeSettings", httpUpgradeSettings)
+                        }
+                        "xhttp" -> {
+                            val xhttpSettings = JSONObject().apply {
+                                if (path.isNotBlank()) put("path", path)
+                                if (host.isNotBlank()) put("host", host)
+                            }
+                            streamSettings.put("xhttpSettings", xhttpSettings)
                         }
                     }
 
@@ -899,6 +966,11 @@ data class VlessConfig(
             put("chainMode", chainMode)
             put("chainHop1ConfigJson", chainHop1ConfigJson)
             put("chainWarpConfigText", chainWarpConfigText)
+            put("desyncStrategyId", desyncStrategyId)
+            put("spx", spx)
+            put("alpn", alpn)
+            put("headerType", headerType)
+            put("grpcMode", grpcMode)
         }
     }
 }

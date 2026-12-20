@@ -168,7 +168,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:text="Версия 1.7.3 (Текущий)"
+                            android:text="Версия 1.7.4 (Текущий)"
                             android:textSize="14sp"
                             android:textStyle="bold" />
 
@@ -187,7 +187,7 @@
                             style="@style/Widget.Material3.Button.TonalButton"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Выбрать версию загрузчика (1.7.3 — 1.6)"
+                            android:text="Выбрать версию загрузчика (1.7.4 — 1.6)"
                             android:textAllCaps="false"
                             app:cornerRadius="14dp" />
                     </LinearLayout>

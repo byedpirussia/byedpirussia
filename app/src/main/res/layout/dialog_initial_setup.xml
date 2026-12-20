@@ -10,38 +10,85 @@
         android:id="@+id/setup_title"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="@string/setup_wizard_title"
-        android:textSize="20sp"
-        android:textStyle="bold"
+        android:text="ByeDPI Россия 1.7.4"
         android:textColor="?attr/colorOnSurface"
-        android:layout_marginBottom="8dp" />
+        android:textSize="22sp"
+        android:textStyle="bold"
+        android:layout_marginBottom="6dp" />
 
     <TextView
         android:id="@+id/setup_desc"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="@string/setup_wizard_desc"
-        android:textSize="14sp"
+        android:text="Выберите основной режим для старта. Вы сможете переключать режимы, загрузчики WARP и запускать проверку скорости прямо на главном экране."
         android:textColor="?attr/colorOnSurfaceVariant"
-        android:lineSpacingExtra="3dp"
-        android:layout_marginBottom="20dp" />
+        android:textSize="13sp"
+        android:lineSpacingExtra="2dp"
+        android:layout_marginBottom="16dp" />
 
-    <!-- Блок процесса настройки -->
+    <com.google.android.material.chip.ChipGroup
+        android:id="@+id/setup_mode_chips"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="10dp"
+        app:selectionRequired="true"
+        app:singleSelection="true">
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/setup_chip_warp"
+            style="@style/Widget.Material3.Chip.Filter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:checked="true"
+            android:text="WARP (VPN)" />
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/setup_chip_byedpi"
+            style="@style/Widget.Material3.Chip.Filter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="ByeDPI" />
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/setup_chip_vless"
+            style="@style/Widget.Material3.Chip.Filter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="VLESS" />
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/setup_chip_tg"
+            style="@style/Widget.Material3.Chip.Filter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="TG Proxy" />
+    </com.google.android.material.chip.ChipGroup>
+
+    <TextView
+        android:id="@+id/setup_mode_summary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="18dp"
+        android:text="WARP — полный туннель через Cloudflare с 15 пресетами и выбором загрузчика."
+        android:textColor="?attr/colorOnSurfaceVariant"
+        android:textSize="12sp" />
+
     <LinearLayout
         android:id="@+id/setup_progress_layout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:visibility="gone"
-        android:layout_marginBottom="20dp">
+        android:layout_marginBottom="16dp">
 
         <com.google.android.material.progressindicator.LinearProgressIndicator
             android:id="@+id/setup_progress_bar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:indeterminate="true"
-            app:trackCornerRadius="4dp"
-            android:layout_marginBottom="12dp" />
+            app:trackCornerRadius="8dp"
+            app:trackThickness="6dp"
+            android:layout_marginBottom="10dp" />
 
         <TextView
             android:id="@+id/setup_status_text"
@@ -53,17 +100,17 @@
             android:gravity="center" />
     </LinearLayout>
 
-    <!-- Кнопки действий -->
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btn_setup_action"
         style="@style/Widget.Material3.Button"
         android:layout_width="match_parent"
-        android:layout_height="52dp"
-        android:text="@string/setup_wizard_btn_start"
-        android:textSize="15sp"
+        android:layout_height="50dp"
+        android:text="Настроить и начать"
+        android:textAllCaps="false"
+        android:textSize="14sp"
         android:textStyle="bold"
-        app:cornerRadius="16dp"
-        android:layout_marginBottom="8dp" />
+        app:cornerRadius="20dp"
+        android:layout_marginBottom="6dp" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btn_setup_skip"
@@ -71,7 +118,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/setup_wizard_btn_skip"
-        android:textSize="14sp"
-        android:textColor="?attr/colorOutline" />
+        android:textAllCaps="false"
+        android:textSize="13sp"
+        android:textColor="?attr/colorOnSurfaceVariant" />
 
 </LinearLayout>

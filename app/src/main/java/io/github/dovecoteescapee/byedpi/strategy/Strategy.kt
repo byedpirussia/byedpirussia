@@ -261,6 +261,119 @@ object StrategyCatalog {
             description = "Базовая стратегия фрагментации первого байта TCP.",
             args = "-s 1 -d 1",
             recommendedFor = "Легкие блокировки"
+        ),
+        // --- 16 новых операторских стратегий (v1.7.4) ---
+        Strategy(
+            id = "mts_mobile_fake_oob",
+            name = "МТС Мобильный: Fake TTL 3 + OOB + Split",
+            description = "Оптимизировано под мобильный ТСПУ МТС: короткий TTL 3, OOB-байт и сплит SNI на 2-м байте.",
+            args = "-f-1 -t3 -n www.google.com -o1 -s2+s -r1+s -a1",
+            recommendedFor = "МТС (4G/LTE), YouTube, Discord"
+        ),
+        Strategy(
+            id = "mts_home_disorder_tlsrec",
+            name = "МТС Домашний (МГТС): Disorder + TLSrec + SACK",
+            description = "Для проводного МТС и МГТС: перестановка сегментов с дроблением TLS-записи и сбросом SACK.",
+            args = "-d1 -s1+s -s4+s -r1+s -S -a1",
+            recommendedFor = "МТС Домашний, МГТС, YouTube 4K"
+        ),
+        Strategy(
+            id = "megafon_yota_split_fake",
+            name = "МегаФон / Yota: Fake SNI + MultiSplit 2026",
+            description = "Специальный профиль для ТСПУ МегаФон и Yota с фейковым SNI, TTL 4 и 4-шаговым сплитом.",
+            args = "-f-1 -t4 -n www.google.com -d1 -s1+s -s3+s -s7+s -s15+s -r1+s -a1",
+            recommendedFor = "МегаФон, Yota, YouTube, Telegram"
+        ),
+        Strategy(
+            id = "megafon_aggressive_disoob",
+            name = "МегаФон / Yota: Агрессивный Disoob + Auto",
+            description = "Запасной профиль для жёстких ограничений МегаФон/Yota с автопереключением на RST/TLS.",
+            args = "-q1+s -o2 -d1 -s3+s -r2+s -S -a1 -At,r,s -d1 -s2+s -s6+s -s12+s -r1+s -a1",
+            recommendedFor = "МегаФон, Yota (сложные блокировки)"
+        ),
+        Strategy(
+            id = "beeline_ttl3_multisplit",
+            name = "Билайн Мобильный: TTL 3 + Каскад 5 шагов",
+            description = "Подобрано под мобильную сеть Билайн: фейк с TTL 3 и 5-шаговый сплит заголовка SNI.",
+            args = "-f-1 -t3 -n max.ru -d1 -s1+s -s4+s -s8+s -s16+s -s24+s -r1+s -a1",
+            recommendedFor = "Билайн (4G/LTE), YouTube, Discord"
+        ),
+        Strategy(
+            id = "beeline_home_oob_sack",
+            name = "Билайн Домашний (ШПД): OOB + Disorder + SACK",
+            description = "Для домашнего интернета Билайн: OOB-инъекция, разворот пакетов и отключение SACK.",
+            args = "-o1 -d2 -s1+s -d5+s -s10+s -r1+s -S -a1",
+            recommendedFor = "Билайн ШПД, YouTube 4K, Twitch"
+        ),
+        Strategy(
+            id = "t2_mobile_fake_tlsrec",
+            name = "T2 (Tele2) Мобильный: Fake TTL 2 + TLSrec",
+            description = "Для сетей T2 (Tele2): ультракороткий фейк TTL 2 с разделением TLS-записи и сплитом SNI.",
+            args = "-f-1 -t2 -n www.google.com -r1+s -d1 -s2+s -s5+s -a1",
+            recommendedFor = "T2 / Tele2, YouTube, Discord"
+        ),
+        Strategy(
+            id = "t2_cascade_disorder",
+            name = "T2 (Tele2): Каскадный Disorder + OOB",
+            description = "Усиленная фрагментация для региональных узлов T2 (Tele2) без зависимости от TTL.",
+            args = "-o1+s -d1 -s2+s -d4+s -s8+s -d14+s -r2+s -S -a1",
+            recommendedFor = "T2 / Tele2 (регионы)"
+        ),
+        Strategy(
+            id = "rtk_2026_fake_sni_sber",
+            name = "Ростелеком 2026: Fake SNI + TTL 5 + Disorder",
+            description = "Обновлённый профиль для ТСПУ Ростелеком с фейковым SNI, TTL 5 и разворотом первых байт.",
+            args = "-f-1 -t5 -n www.google.com -d1 -s1+s -d3+s -s6+s -r1+s -S -a1",
+            recommendedFor = "Ростелеком (вся РФ), YouTube 4K"
+        ),
+        Strategy(
+            id = "rtk_deep_tlsrec_md5",
+            name = "Ростелеком Регионы: Глубокий TLSrec + MD5 + Auto",
+            description = "Многоступенчатый профиль для региональных филиалов Ростелеком с резервной веткой при RST.",
+            args = "-d1 -s2+s -s6+s -s11+s -s18+s -r1+s -S -a1 -At,r -o1 -d1 -s1+s -s5+s -r2+s -a1",
+            recommendedFor = "Ростелеком (регионы), Discord Voice"
+        ),
+        Strategy(
+            id = "domru_fake_ttl4_oob",
+            name = "Дом.ru / ЭР-Телеком: Fake TTL 4 + OOB",
+            description = "Сбалансированная стратегия для провайдера Дом.ru: OOB + фейк TTL 4 + сплит TLS.",
+            args = "-o1 -f-1 -t4 -n www.google.com -d1 -s3+s -r1+s -a1",
+            recommendedFor = "Дом.ru, YouTube 4K, Discord"
+        ),
+        Strategy(
+            id = "domru_split_host_tls",
+            name = "Дом.ru: Split Host + Мультисплит без Fake",
+            description = "Чистая фрагментация без фейковых пакетов для узлов Дом.ru, режущих TTL-фейки.",
+            args = "-d1 -s1+s -s3+s -s6+s -s12+s -s20+s -r1+s -Mh,d -a1",
+            recommendedFor = "Дом.ru, Веб-сайты, YouTube"
+        ),
+        Strategy(
+            id = "mgts_fiber_disorder",
+            name = "МГТС Оптика (GPON): Быстрый Disorder + TLSrec",
+            description = "Лёгкая и быстрая стратегия для GPON-оптики МГТС с минимальной задержкой.",
+            args = "-d1 -s2+s -d5+s -r1+s -q1 -a1",
+            recommendedFor = "МГТС GPON, Игры, YouTube 4K"
+        ),
+        Strategy(
+            id = "ttk_regional_fake_split",
+            name = "ТТК (ТрансТелеКом): Fake TTL 6 + Split",
+            description = "Подобрано под маршрутизацию ТТК с увеличенным TTL 6 и каскадным сплитом.",
+            args = "-f-1 -t6 -n www.google.com -d1 -s2+s -s7+s -s14+s -r1+s -a1",
+            recommendedFor = "ТТК, YouTube, Discord"
+        ),
+        Strategy(
+            id = "tmobile_mvno_bypass",
+            name = "Т-Мобайл (Тинькофф Мобайл): Disoob + TTL 3",
+            description = "Оптимизировано для MVNO Т-Мобайл: комбинация Disoob, короткого фейка и сплита SNI.",
+            args = "-q1 -f-1 -t3 -n www.google.com -d1 -s2+s -s6+s -r1+s -S -a1",
+            recommendedFor = "Т-Мобайл, YouTube, Мессенджеры"
+        ),
+        Strategy(
+            id = "sbermobile_mvno_bypass",
+            name = "СберМобайл / ВТБ Мобайл: OOB + Split + Auto",
+            description = "Профиль для MVNO-операторов (СберМобайл, ВТБ Мобайл) с автопереключением на сплит.",
+            args = "-o1 -d1 -s2+s -s5+s -s10+s -r1+s -a1 -As -f-1 -t2 -d1 -s3+s -r2+s -a1",
+            recommendedFor = "СберМобайл, ВТБ Мобайл, YouTube"
         )
     )
 

@@ -125,8 +125,19 @@ object SplitTunnelManager {
         getPrefs(context).edit().putBoolean(KEY_EXCLUDE_RUSSIAN, enabled).apply()
     }
 
+    private val NEVER_EXCLUDE_PACKAGES = setOf(
+        "org.telegram.messenger",
+        "org.telegram.messenger.web",
+        "org.telegram.plus",
+        "tw.nekomimi.nekogram",
+        "com.exteragram.messenger",
+        "xyz.nextalone.nagram",
+        "org.thunderdog.challegram"
+    )
+
     fun isRussianApp(packageName: String): Boolean {
         val lower = packageName.lowercase()
+        if (lower in NEVER_EXCLUDE_PACKAGES) return false
         if (RUSSIAN_APP_PREFIXES.any { lower.startsWith(it) }) return true
         return RUSSIAN_APP_KEYWORDS.any { lower.contains(it) }
     }

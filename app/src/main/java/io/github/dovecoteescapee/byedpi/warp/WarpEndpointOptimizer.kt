@@ -58,7 +58,10 @@ object WarpEndpointOptimizer {
         "162.159.193.1:8854"
     )
 
-    const val BEST_DEFAULT_ENDPOINT = "162.159.192.1:500"
+    const val BEST_DEFAULT_ENDPOINT = "188.114.97.1:500"
+
+    fun pickRandomEndpoint(): String =
+        CANDIDATE_ENDPOINTS.random()
 
     /**
      * Возвращает следующий альтернативный порт/эндпоинт для автоподбора при потере пакетов
@@ -71,13 +74,8 @@ object WarpEndpointOptimizer {
         } else if (index >= 0) {
             CANDIDATE_ENDPOINTS[0]
         } else {
-            val host = clean.substringBefore(":")
-            val effectiveHost = if (host.isBlank() || host.contains("cloudflareclient") || host.startsWith("8.") || host.startsWith("188.")) "162.159.192.1" else host
-            when {
-                clean.endsWith(":500") -> "$effectiveHost:4500"
-                clean.endsWith(":4500") -> "$effectiveHost:1701"
-                else -> "$effectiveHost:500"
-            }
+            CANDIDATE_ENDPOINTS.firstOrNull { !it.equals(clean, ignoreCase = true) }
+                ?: pickRandomEndpoint()
         }
     }
 

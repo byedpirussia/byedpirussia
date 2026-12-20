@@ -429,4 +429,45 @@
     <string name="adv_experimental_active">Active options: %1$d (Power saving, QUIC, MTU, etc.)</string>
     <string name="adv_kernel_title">Core and Proxy Parameters</string>
     <string name="adv_kernel_subtitle">IP address, ports, DNS, buffer sizes and TTL</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_settings">Settings</string>
+    <string name="nav_core">Core</string>
+    <string name="nav_appearance">Appearance</string>
+
+    <!-- v1.7.4 Clean Home M3 Expressive & SpeedTest -->
+    <string name="home_tap_to_connect">Tap the shield to connect</string>
+    <string name="home_tap_to_disconnect">Tap the shield to disconnect</string>
+    <string name="home_tap_to_connect_winter">Tap the tree to connect</string>
+    <string name="home_tap_to_disconnect_winter">Tap the tree to disconnect</string>
+    <string name="home_connecting">Connecting…</string>
+    <string name="home_mode_hint_warp">Full VPN tunnel via Cloudflare</string>
+    <string name="home_mode_hint_byedpi">Local DPI bypass without VPN (YouTube, Discord)</string>
+    <string name="home_mode_hint_vless">Connect via your VLESS server or subscription</string>
+    <string name="home_mode_hint_tg">Local proxy for Telegram only</string>
+    <string name="home_warp_loader_label">WARP Loader</string>
+    <string name="home_warp_config_label">Config</string>
+    <string name="home_warp_config_count">%1$s (%2$d saved)</string>
+    <string name="home_warp_protocol_label">Protocol</string>
+    <string name="home_warp_only_awg">AWG only in v%1$s</string>
+    <string name="home_warp_not_working_btn">WARP not working? Tap here!</string>
+    <string name="home_warp_preset_unavailable">Not available in loader v%1$s</string>
+    <string name="home_warp_subtitle_loader">WARP • loader %1$s</string>
+    <string name="home_byedpi_strategy_label">Strategy</string>
+    <string name="home_byedpi_constructor_btn">Strategy builder &amp; auto-pick</string>
+    <string name="home_vless_server_label">VLESS Server</string>
+    <string name="home_vless_open_list_btn">Open server list</string>
+    <string name="home_tg_open_btn">Connect in Telegram</string>
+
+    <string name="speedtest_title">Speed Test</string>
+    <string name="speedtest_idle">Ping, download &amp; upload</string>
+    <string name="speedtest_btn_start">Test</string>
+    <string name="speedtest_btn_stop">Stop</string>
+    <string name="speedtest_stopped">Test stopped</string>
+    <string name="speedtest_preparing">Preparing…</string>
+    <string name="speedtest_ping_label">Ping</string>
+    <string name="speedtest_down_label">↓ Download</string>
+    <string name="speedtest_up_label">↑ Upload</string>
+    <string name="speedtest_no_response">No response from servers (%1$s)</string>
+    <string name="speedtest_unit_ms">%1$d ms</string>
+    <string name="speedtest_unit_mbps">%1$s Mbps</string>
 </resources>

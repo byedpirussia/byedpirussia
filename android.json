@@ -1,0 +1,6 @@
+{
+  "version": "1.7.4",
+  "apkUrlXray": "https://github.com/byedpirussia/byedpirussia/releases/download/v1.7.4/ByeDPI-Russia-Android-v1.7.4-Xray.apk",
+  "apkUrlSingBox": "https://github.com/byedpirussia/byedpirussia/releases/download/v1.7.4/ByeDPI-Russia-Android-v1.7.4-SingBox.apk",
+  "changelog": "Собственные зеркала генератора WARP (без сторонних API) с полным стеком AWG 1.0+2.0+3.0+3.1 и диалогом параметров генерации (Русский IP / Иностранный IP бета, выбор DNS, IPv6), исправлена работа Telegram в WARP и TG Proxy (изолированный процесс :tgproxy), одновременная работа WARP + TG Proxy, исправлен VLESS (совместимость с Happ), добавлено 16 новых стратегий ByeDPI для операторов РФ, исправлено переключение тем (включая AMOLED) с Circular Reveal анимацией, полный перевод на английский и персидский, полная адаптация нового экрана под Android TV и переименование конфигов WARP."
+}

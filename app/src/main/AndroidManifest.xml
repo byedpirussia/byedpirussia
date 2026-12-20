@@ -192,6 +192,7 @@
         </service>
 
         <service android:name=".tgproxy.TgWsProxyService"
+            android:process=":tgproxy"
             android:foregroundServiceType="specialUse"
             android:exported="false">
             <property

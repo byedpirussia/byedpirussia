@@ -136,16 +136,14 @@ PersistentKeepalive = 25"""
             Log.i(TAG, "Установлен профиль по умолчанию для загрузчика WARP v${loader.versionName}")
         } else {
             val nonNullSaved = saved!!
-            if (loader == WarpLoaderVersion.V1_7_3 &&
-                (nonNullSaved.contains("188.114.98.8") || nonNullSaved.contains("engage.cloudflareclient.com:500"))
-            ) {
+            if (loader == WarpLoaderVersion.V1_7_3 && nonNullSaved.contains("engage.cloudflareclient.com")) {
                 val upgraded = WarpEndpointOptimizer.optimizeConfigString(
                     nonNullSaved,
-                    WarpEndpointOptimizer.BEST_DEFAULT_ENDPOINT
+                    WarpEndpointOptimizer.pickRandomEndpoint()
                 )
                 _currentConfig.value = upgraded
                 prefs.edit { putString(KEY_CONFIG, upgraded) }
-                Log.i(TAG, "Автоматически обновлен сервер WARP на надежный IP Anycast")
+                Log.i(TAG, "Автоматически обновлен доменный сервер WARP на IP Anycast")
             } else {
                 _currentConfig.value = nonNullSaved
             }
@@ -196,7 +194,7 @@ PersistentKeepalive = 25"""
     fun isAutoGen24hEnabled(context: Context): Boolean {
         val loader = WarpLoaderManager.getActiveLoader(context)
         if (!loader.capabilities.supportsAutoGen24h) return false
-        return activePrefs(context).getBoolean("pref_auto_gen_24h", true)
+        return activePrefs(context).getBoolean("pref_auto_gen_24h", false)
     }
 
     fun setAutoGen24hEnabled(context: Context, enabled: Boolean) {
@@ -334,6 +332,22 @@ PersistentKeepalive = 25"""
             )
         }
         return list
+    }
+
+    fun renameWarpInHistory(context: Context, index: Int, newName: String) {
+        val cleanName = newName.trim()
+        if (cleanName.isBlank()) return
+        val prefs = activePrefs(context)
+        val arr = try {
+            org.json.JSONArray(prefs.getString("pref_warp_history", "[]") ?: "[]")
+        } catch (_: Exception) {
+            return
+        }
+        if (index < 0 || index >= arr.length()) return
+        val obj = arr.optJSONObject(index) ?: return
+        obj.put("source", cleanName)
+        arr.put(index, obj)
+        prefs.edit { putString("pref_warp_history", arr.toString()) }
     }
 
     fun deleteWarpFromHistory(context: Context, index: Int) {
