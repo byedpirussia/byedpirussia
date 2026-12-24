@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>ByeDPI Россия для Android и Android TV</title>
   <meta name="description" content="Свободное Android-приложение с локальным обходом DPI, Cloudflare WARP (AWG 3.1), VLESS и встроенным TG Proxy.">
   <link rel="icon" type="image/png" href="icon.png">
@@ -127,6 +127,53 @@
 
     .site-nav a:hover {
       color: var(--ink);
+    }
+
+    .menu-toggle {
+      display: none;
+      appearance: none;
+      border: 1px solid var(--line);
+      background-color: var(--surface);
+      color: var(--ink);
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 160ms var(--ease), border-color 160ms var(--ease);
+    }
+
+    .menu-toggle:hover {
+      background-color: var(--surface-alt);
+    }
+
+    .mobile-drawer {
+      display: none;
+      border-top: 1px solid var(--line);
+      background-color: var(--bg);
+      padding: 12px 16px 20px;
+    }
+
+    .mobile-drawer.is-open {
+      display: block;
+    }
+
+    .mobile-drawer a {
+      display: block;
+      padding: 13px 4px;
+      border-bottom: 1px solid var(--line);
+      text-decoration: none;
+      font-size: var(--text-body);
+      font-weight: 600;
+      color: var(--ink);
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .mobile-drawer a:last-child {
+      border-bottom: 0;
     }
 
     /* Hero */
@@ -569,28 +616,111 @@
       }
     }
 
-    @media (max-width: 600px) {
+    @media (max-width: 720px) {
       .site-nav {
-        gap: 16px;
+        display: none;
       }
 
-      .segmented {
-        width: 100%;
-        justify-content: space-between;
+      .menu-toggle {
+        display: inline-flex;
       }
 
-      .segmented button {
-        flex: 1;
-        padding: 9px 8px;
+      .wrap {
+        padding: 0 16px;
+      }
+
+      .header-inner {
+        height: 60px;
+      }
+
+      .hero {
+        padding: 36px 0 28px;
+      }
+
+      .hero h1 {
+        font-size: clamp(1.75rem, 7.8vw, 2.5rem);
+        line-height: 1.1;
+        max-width: 100%;
+        margin-bottom: 16px;
+        overflow-wrap: break-word;
+      }
+
+      .hero-sub {
+        margin-bottom: 24px;
+      }
+
+      .stage-shell {
+        padding: 18px 16px;
+        border-radius: 20px;
+      }
+
+      .stage-top {
+        padding-bottom: 18px;
+      }
+
+      .stage-grid {
+        padding-top: 22px;
+        gap: 24px;
+      }
+
+      .phone-frame {
+        max-width: 100%;
+        border-radius: 24px;
+      }
+
+      .band {
+        padding: 44px 0;
+      }
+
+      .band h2,
+      .stage-info h2 {
+        font-size: clamp(1.3rem, 5.6vw, 1.65rem);
       }
 
       .feature-list li {
         flex-direction: column;
         gap: 2px;
+        padding: 12px 0;
       }
 
       .feature-list .v {
         text-align: left;
+      }
+
+      .footer-inner {
+        flex-direction: column;
+        gap: 16px;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .primary-cta {
+        width: 100%;
+        padding: 15px 20px;
+      }
+
+      .segmented {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        width: 100%;
+        border-radius: 16px;
+        gap: 4px;
+      }
+
+      .segmented button {
+        width: 100%;
+        padding: 11px 10px;
+        border-radius: 12px;
+      }
+
+      .row-action {
+        width: 100%;
+        padding: 13px 18px;
+      }
+
+      .links-row {
+        flex-direction: column;
+        gap: 12px;
       }
     }
 
@@ -619,7 +749,25 @@
         <a href="https://t.me/ByedpiRussia" target="_blank" rel="noopener">Telegram</a>
         <a href="https://github.com/byedpirussia/byedpirussia" target="_blank" rel="noopener">GitHub</a>
       </nav>
+      <button type="button" class="menu-toggle" id="menuToggle" aria-label="Открыть меню" aria-expanded="false" aria-controls="mobileDrawer">
+        <svg id="menuIconOpen" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 7h16"></path>
+          <path d="M4 12h16"></path>
+          <path d="M4 17h16"></path>
+        </svg>
+        <svg id="menuIconClose" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="display:none">
+          <path d="M6 6l12 12"></path>
+          <path d="M18 6 6 18"></path>
+        </svg>
+      </button>
     </div>
+    <nav class="mobile-drawer" id="mobileDrawer" aria-label="Мобильная навигация">
+      <a href="#modes">Режимы работы</a>
+      <a href="#devices">Телефон и Android TV</a>
+      <a href="#downloads">Скачать APK</a>
+      <a href="https://t.me/ByedpiRussia" target="_blank" rel="noopener">Канал в Telegram</a>
+      <a href="https://github.com/byedpirussia/byedpirussia" target="_blank" rel="noopener">GitHub</a>
+    </nav>
   </header>
 
   <main>
@@ -766,6 +914,30 @@
     window.addEventListener('scroll', () => {
       header.classList.toggle('is-scrolled', window.scrollY > 12);
     }, { passive: true });
+
+    const menuToggle = document.getElementById('menuToggle');
+    const mobileDrawer = document.getElementById('mobileDrawer');
+    const menuIconOpen = document.getElementById('menuIconOpen');
+    const menuIconClose = document.getElementById('menuIconClose');
+
+    function setMenuOpen(open) {
+      mobileDrawer.classList.toggle('is-open', open);
+      menuToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      menuIconOpen.style.display = open ? 'none' : 'block';
+      menuIconClose.style.display = open ? 'block' : 'none';
+    }
+
+    menuToggle.addEventListener('click', () => {
+      setMenuOpen(!mobileDrawer.classList.contains('is-open'));
+    });
+
+    mobileDrawer.querySelectorAll('a').forEach(link => {
+      link.addEventListener('click', () => setMenuOpen(false));
+    });
+
+    window.addEventListener('resize', () => {
+      if (window.innerWidth > 720) setMenuOpen(false);
+    });
 
     const MODES = {
       warp: {
