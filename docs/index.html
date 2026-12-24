@@ -1,522 +1,903 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ByeDPI Russia — Единый центр обхода блокировок</title>
-    <meta name="description" content="Универсальное Android-приложение для восстановления доступа к YouTube, Discord, Telegram без падения скорости и аренды VPS.">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <style>
-        :root {
-            --bg: #0c0d12;
-            --surface: #14161f;
-            --surface-hover: #1c1e2b;
-            --primary: #5c6eff;
-            --primary-glow: rgba(92, 110, 255, 0.35);
-            --primary-light: #808fff;
-            --accent-green: #2ecc71;
-            --text-main: #f0f2f8;
-            --text-muted: #959aa8;
-            --border: #222638;
-            --card-radius: 24px;
-        }
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ByeDPI Россия для Android и Android TV</title>
+  <meta name="description" content="Свободное Android-приложение с локальным обходом DPI, Cloudflare WARP (AWG 3.1), VLESS и встроенным TG Proxy.">
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f4f5f2;
+      --surface: #ffffff;
+      --surface-alt: #eaece7;
+      --ink: #111315;
+      --muted: #50565e;
+      --line: #dcdfd8;
+      --accent: #1d4ed8;
+      --accent-hover: #1e40af;
+      --accent-tint: #e8eefc;
+      --ok: #15803d;
 
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
+      --text-heading: clamp(1.75rem, 3vw, 2.35rem);
+      --text-body: 1.0625rem;
+      --text-sm: 0.875rem;
 
-        body {
-            background-color: var(--bg);
-            color: var(--text-main);
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-            line-height: 1.6;
-            overflow-x: hidden;
-            -webkit-font-smoothing: antialiased;
-        }
+      --radius-lg: 24px;
+      --radius-md: 14px;
+      --radius-pill: 999px;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
 
-        /* Фоновые градиенты и свечения */
-        .ambient-glow {
-            position: fixed;
-            width: 600px;
-            height: 600px;
-            border-radius: 50%;
-            background: radial-gradient(circle, var(--primary-glow) 0%, transparent 70%);
-            top: -150px;
-            left: 50%;
-            transform: translateX(-50%);
-            z-index: -1;
-            filter: blur(80px);
-            pointer-events: none;
-        }
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
-        .container {
-            max-width: 1100px;
-            margin: 0 auto;
-            padding: 0 24px;
-        }
+    html {
+      scroll-behavior: smooth;
+    }
 
-        /* Навигация */
-        header {
-            padding: 24px 0;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
+    body {
+      font-family: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg);
+      color: var(--ink);
+      font-size: var(--text-body);
+      line-height: 1.55;
+      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
 
-        .logo {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            font-size: 20px;
-            font-weight: 700;
-            text-decoration: none;
-            color: var(--text-main);
-        }
+    a {
+      color: inherit;
+    }
 
-        .logo-icon {
-            width: 38px;
-            height: 38px;
-            background: linear-gradient(135deg, var(--primary), #a27bfe);
-            border-radius: 12px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 20px;
-            box-shadow: 0 4px 16px var(--primary-glow);
-        }
+    .wrap {
+      width: 100%;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
 
-        .nav-links {
-            display: flex;
-            gap: 16px;
-            align-items: center;
-        }
+    /* Header */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background-color: rgba(244, 245, 242, 0.86);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid transparent;
+      transition: border-color 180ms var(--ease), background-color 180ms var(--ease);
+    }
 
-        .nav-btn {
-            padding: 10px 18px;
-            border-radius: 12px;
-            font-size: 14px;
-            font-weight: 600;
-            text-decoration: none;
-            transition: all 0.2s ease;
-        }
+    .site-header.is-scrolled {
+      border-bottom-color: var(--line);
+      background-color: rgba(244, 245, 242, 0.96);
+    }
 
-        .nav-btn.github {
-            background: var(--surface);
-            color: var(--text-main);
-            border: 1px solid var(--border);
-        }
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 68px;
+      gap: 20px;
+    }
 
-        .nav-btn.github:hover {
-            background: var(--surface-hover);
-            border-color: #383e58;
-        }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      font-size: 1.1875rem;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      white-space: nowrap;
+    }
 
-        .nav-btn.telegram {
-            background: #229ED9;
-            color: #fff;
-            box-shadow: 0 4px 16px rgba(34, 158, 217, 0.3);
-        }
+    .brand img {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      display: block;
+    }
 
-        .nav-btn.telegram:hover {
-            background: #29b5f6;
-            transform: translateY(-1px);
-        }
+    .site-nav {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+    }
 
-        .grid-cards {
-            display: grid;
-            grid-template-columns: 1fr;
-            gap: 24px;
-        }
+    .site-nav a {
+      text-decoration: none;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--muted);
+      transition: color 160ms var(--ease);
+      white-space: nowrap;
+    }
 
-        @media (min-width: 768px) {
-            .grid-cards { grid-template-columns: repeat(2, 1fr); }
-        }
+    .site-nav a:hover {
+      color: var(--ink);
+    }
 
-        @media (min-width: 1024px) {
-            .grid-cards { grid-template-columns: repeat(3, 1fr); }
-        }
+    /* Hero */
+    .hero {
+      padding: clamp(44px, 7vw, 88px) 0 40px;
+      text-align: center;
+    }
 
-        /* Hero секция */
-        .hero {
-            padding: 60px 0 80px;
-            text-align: center;
-        }
+    .hero h1 {
+      font-size: clamp(2.85rem, 7vw, 5.75rem);
+      font-weight: 800;
+      line-height: 0.96;
+      letter-spacing: -0.045em;
+      max-width: 14ch;
+      margin: 0 auto 24px;
+      color: var(--ink);
+    }
 
-        .badge-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            padding: 6px 16px;
-            background: rgba(92, 110, 255, 0.12);
-            border: 1px solid rgba(92, 110, 255, 0.3);
-            border-radius: 99px;
-            color: var(--primary-light);
-            font-size: 13px;
-            font-weight: 600;
-            margin-bottom: 24px;
-        }
+    .hero-sub {
+      font-size: var(--text-body);
+      color: var(--muted);
+      max-width: 46ch;
+      margin: 0 auto 32px;
+    }
 
-        .badge-dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background: var(--accent-green);
-            box-shadow: 0 0 8px var(--accent-green);
-        }
+    .primary-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 15px 28px;
+      border-radius: var(--radius-pill);
+      background-color: var(--accent);
+      color: #ffffff;
+      text-decoration: none;
+      font-size: var(--text-body);
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      transition: background-color 180ms var(--ease), transform 180ms var(--ease);
+    }
 
-        h1 {
-            font-size: 48px;
-            font-weight: 800;
-            line-height: 1.15;
-            letter-spacing: -0.02em;
-            margin-bottom: 20px;
-            background: linear-gradient(180deg, #ffffff 0%, #b3b9cf 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
+    .primary-cta:hover {
+      background-color: var(--accent-hover);
+      transform: translateY(-1px);
+    }
 
-        @media (min-width: 768px) {
-            h1 { font-size: 56px; }
-        }
+    .primary-cta:active {
+      transform: translateY(0);
+    }
 
-        .hero p {
-            font-size: 18px;
-            color: var(--text-muted);
-            max-width: 680px;
-            margin: 0 auto 36px;
-        }
+    .hero-note {
+      margin-top: 14px;
+      font-size: var(--text-sm);
+      color: var(--muted);
+    }
 
-        .hero-actions {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: center;
-            gap: 16px;
-            margin-bottom: 60px;
-        }
+    /* Interactive Stage */
+    .stage-section {
+      padding: 12px 0 clamp(64px, 9vw, 112px);
+    }
 
-        .btn-download {
-            display: inline-flex;
-            align-items: center;
-            gap: 12px;
-            padding: 16px 32px;
-            border-radius: 16px;
-            background: linear-gradient(135deg, var(--primary), #4758e6);
-            color: #fff;
-            font-size: 16px;
-            font-weight: 700;
-            text-decoration: none;
-            box-shadow: 0 8px 30px var(--primary-glow);
-            transition: all 0.2s ease;
-        }
+    .stage-shell {
+      background-color: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: clamp(20px, 4vw, 40px);
+    }
 
-        .btn-download:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 12px 35px rgba(92, 110, 255, 0.5);
-        }
+    .stage-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--line);
+    }
 
-        /* Витрина приложения (Phone Mockup) */
-        .showcase {
-            position: relative;
-            max-width: 340px;
-            margin: 0 auto;
-            border-radius: 40px;
-            padding: 10px;
-            background: linear-gradient(180deg, #2a2e42 0%, #151824 100%);
-            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6), 0 0 40px rgba(92, 110, 255, 0.2);
-        }
+    .stage-title {
+      font-size: var(--text-body);
+      font-weight: 700;
+      color: var(--ink);
+    }
 
-        .showcase img {
-            width: 100%;
-            height: auto;
-            border-radius: 32px;
-            display: block;
-        }
+    .segmented {
+      display: inline-flex;
+      background-color: var(--surface-alt);
+      padding: 4px;
+      border-radius: var(--radius-pill);
+      gap: 2px;
+    }
 
-        /* Карточки инструментов */
-        .features {
-            padding: 60px 0 100px;
-        }
+    .segmented button {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: var(--text-sm);
+      font-weight: 700;
+      padding: 9px 18px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      transition: background-color 180ms var(--ease), color 180ms var(--ease);
+    }
 
-        .section-title {
-            text-align: center;
-            font-size: 32px;
-            font-weight: 700;
-            margin-bottom: 12px;
-        }
+    .segmented button:hover {
+      color: var(--ink);
+    }
 
-        .section-subtitle {
-            text-align: center;
-            color: var(--text-muted);
-            margin-bottom: 48px;
-            font-size: 16px;
-        }
+    .segmented button[aria-selected="true"] {
+      background-color: var(--surface);
+      color: var(--ink);
+    }
 
-        .grid-3 {
-            display: grid;
-            grid-template-columns: 1fr;
-            gap: 24px;
-        }
+    .stage-grid {
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      gap: clamp(24px, 5vw, 56px);
+      align-items: center;
+      padding-top: 32px;
+    }
 
-        @media (min-width: 768px) {
-            .grid-3 { grid-template-columns: repeat(3, 1fr); }
-        }
+    /* Phone interactive preview */
+    .phone-frame {
+      background-color: #121417;
+      color: #f3f4f6;
+      border-radius: 32px;
+      padding: 22px 18px 20px;
+      width: 100%;
+      max-width: 300px;
+      margin: 0 auto;
+    }
 
-        .feature-card {
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: var(--card-radius);
-            padding: 32px 24px;
-            transition: all 0.25s ease;
-            position: relative;
-            display: flex;
-            flex-direction: column;
-        }
+    .phone-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: var(--text-sm);
+      color: #9aa1ac;
+      margin-bottom: 20px;
+    }
 
-        .feature-card:hover {
-            transform: translateY(-4px);
-            border-color: rgba(92, 110, 255, 0.4);
-            box-shadow: 0 16px 36px rgba(0, 0, 0, 0.3);
-        }
+    .phone-brand {
+      font-weight: 700;
+      color: #f3f4f6;
+    }
 
-        .feature-icon {
-            font-size: 36px;
-            margin-bottom: 20px;
-            width: 64px;
-            height: 64px;
-            border-radius: 18px;
-            background: rgba(255, 255, 255, 0.04);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
+    .power-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 112px;
+      height: 112px;
+      margin: 8px auto 16px;
+      border-radius: 32px;
+      border: 0;
+      background-color: #21252c;
+      color: #e5e7eb;
+      cursor: pointer;
+      transition: background-color 200ms var(--ease), transform 180ms var(--ease), border-radius 220ms var(--ease);
+    }
 
-        .feature-title {
-            font-size: 20px;
-            font-weight: 700;
-            margin-bottom: 12px;
-        }
+    .power-btn:hover {
+      transform: scale(1.03);
+    }
 
-        .feature-desc {
-            color: var(--text-muted);
-            font-size: 14px;
-            line-height: 1.6;
-            margin-bottom: 20px;
-            flex-grow: 1;
-        }
+    .power-btn.is-on {
+      background-color: var(--accent);
+      color: #ffffff;
+      border-radius: 50%;
+    }
 
-        .feature-tag {
-            align-self: flex-start;
-            padding: 4px 10px;
-            border-radius: 8px;
-            font-size: 12px;
-            font-weight: 600;
-            background: rgba(255, 255, 255, 0.06);
-            color: #d2d6e6;
-        }
+    .phone-status {
+      text-align: center;
+      font-size: var(--text-body);
+      font-weight: 700;
+      color: #ffffff;
+    }
 
-        /* Футер */
-        footer {
-            border-top: 1px solid var(--border);
-            padding: 40px 0;
-            text-align: center;
-            color: var(--text-muted);
-            font-size: 14px;
-        }
+    .phone-substatus {
+      text-align: center;
+      font-size: var(--text-sm);
+      color: #9aa1ac;
+      margin-top: 4px;
+      margin-bottom: 20px;
+    }
 
-        footer a {
-            color: var(--primary-light);
-            text-decoration: none;
-        }
+    .phone-rows {
+      border-top: 1px solid #232730;
+      padding-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
 
-        footer a:hover {
-            text-decoration: underline;
-        }
-    </style>
+    .phone-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      font-size: var(--text-sm);
+    }
+
+    .phone-row span:first-child {
+      color: #8f96a3;
+    }
+
+    .phone-row span:last-child {
+      color: #e5e7eb;
+      font-weight: 600;
+      text-align: right;
+    }
+
+    /* Stage details */
+    .stage-info h2 {
+      font-size: var(--text-heading);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.12;
+      margin-bottom: 16px;
+    }
+
+    .stage-info p {
+      color: var(--muted);
+      max-width: 56ch;
+      margin-bottom: 24px;
+    }
+
+    .feature-list {
+      list-style: none;
+      border-top: 1px solid var(--line);
+    }
+
+    .feature-list li {
+      padding: 14px 0;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 16px;
+      font-size: var(--text-body);
+    }
+
+    .feature-list .k {
+      color: var(--muted);
+    }
+
+    .feature-list .v {
+      font-weight: 700;
+      color: var(--ink);
+      text-align: right;
+    }
+
+    /* Editorial sections */
+    .band {
+      padding: clamp(56px, 8vw, 96px) 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .split-editorial {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: clamp(28px, 6vw, 72px);
+      align-items: start;
+    }
+
+    .band h2 {
+      font-size: var(--text-heading);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.12;
+      margin-bottom: 16px;
+    }
+
+    .band p {
+      color: var(--muted);
+      max-width: 56ch;
+    }
+
+    .points {
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .point h3 {
+      font-size: var(--text-body);
+      font-weight: 800;
+      margin-bottom: 6px;
+      color: var(--ink);
+    }
+
+    .point p {
+      font-size: var(--text-body);
+      color: var(--muted);
+    }
+
+    /* Downloads */
+    .downloads-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .release-table {
+      width: 100%;
+      border-top: 1px solid var(--line);
+    }
+
+    .release-row {
+      display: grid;
+      grid-template-columns: 1.5fr 2fr auto;
+      gap: 20px;
+      align-items: center;
+      padding: 22px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .release-name {
+      font-size: var(--text-body);
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .release-meta {
+      font-size: var(--text-sm);
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .release-desc {
+      font-size: var(--text-body);
+      color: var(--muted);
+    }
+
+    .row-action {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 11px 20px;
+      border-radius: var(--radius-pill);
+      text-decoration: none;
+      font-size: var(--text-sm);
+      font-weight: 700;
+      background-color: var(--ink);
+      color: #ffffff;
+      white-space: nowrap;
+      transition: background-color 160ms var(--ease), transform 160ms var(--ease);
+    }
+
+    .row-action:hover {
+      background-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .row-action.secondary {
+      background-color: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--line);
+    }
+
+    .row-action.secondary:hover {
+      border-color: var(--ink);
+      background-color: var(--surface-alt);
+    }
+
+    .links-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 24px;
+      margin-top: 24px;
+      font-size: var(--text-sm);
+      font-weight: 600;
+    }
+
+    .links-row a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .links-row a:hover {
+      text-decoration: underline;
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--line);
+      padding: 36px 0 48px;
+      font-size: var(--text-sm);
+      color: var(--muted);
+    }
+
+    .footer-inner {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 24px;
+    }
+
+    .disclaimer {
+      max-width: 62ch;
+    }
+
+    .footer-links {
+      display: flex;
+      gap: 20px;
+      font-weight: 600;
+    }
+
+    .footer-links a {
+      text-decoration: none;
+      color: var(--ink);
+    }
+
+    .footer-links a:hover {
+      color: var(--accent);
+    }
+
+    @media (max-width: 860px) {
+      .stage-grid,
+      .split-editorial {
+        grid-template-columns: 1fr;
+      }
+
+      .release-row {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+
+      .row-action {
+        width: fit-content;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .site-nav {
+        gap: 16px;
+      }
+
+      .segmented {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .segmented button {
+        flex: 1;
+        padding: 9px 8px;
+      }
+
+      .feature-list li {
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .feature-list .v {
+        text-align: left;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
 </head>
 <body>
-    <div class="ambient-glow"></div>
 
-    <div class="container">
-        <!-- Шапка -->
-        <header>
-            <a href="#" class="logo">
-                <div class="logo-icon">🛡️</div>
-                <span>ByeDPI Russia</span>
-            </a>
-            <div class="nav-links">
-                <a href="https://t.me/Byedpirussia" target="_blank" class="nav-btn telegram">
-                    Telegram Канал 📢
-                </a>
-                <a href="https://github.com/byedpirussia/byedpirussia" target="_blank" class="nav-btn github">
-                    GitHub ⭐
-                </a>
-                <a href="https://github.com/byedpirussia/byedpirussia/releases/latest" target="_blank" class="nav-btn primary">
-                    Скачать APK
-                </a>
-            </div>
-        </header>
-
-        <!-- Hero -->
-        <section class="hero">
-            <div class="badge-pill">
-                <span class="badge-dot"></span>
-                Обновление v1.5.6 для Android — Игровой режим (Gaming Mode) &amp; Выбор режима интерфейса (Автоматика / Полный)
-            </div>
-            <h1>Свободный интернет<br>в 3 простых клика</h1>
-            <p>
-                Единый центр обхода блокировок. Новый игровой режим с минимальным пингом и защитой от потерь пакетов, умный выбор стиля интерфейса («Автоматика» или «Больше настроек»), режим маскировки под Калькулятор, Заметки и Часы, защита Anti-Tamper, поддержка Android TV, резервное копирование JSON, интерфейс Material Design 3, остров HyperOS, ручной импорт WARP (.conf), YouTube 4K и Discord напрямую.
-            </p>
-            <div class="hero-actions">
-                <a href="https://github.com/byedpirussia/byedpirussia/releases/latest" target="_blank" class="btn-download">
-                    <span>📱 Скачать APK v1.5.6</span>
-                </a>
-                <a href="https://t.me/Byedpirussia" target="_blank" class="btn-download" style="background: linear-gradient(135deg, #229ED9, #0088cc);">
-                    <span>✈️ Telegram-канал проекта</span>
-                </a>
-                <a href="https://github.com/byedpirussia/byedpirussia/releases/download/v1.3.4/ByeDPI-Russia-Windows-v1.3.4.zip" target="_blank" class="btn-download" style="background: linear-gradient(135deg, #2563eb, #1d4ed8);">
-                    <span>💻 Скачать для Windows (v1.3.4)</span>
-                </a>
-                <a href="https://www.virustotal.com/gui/file/6b18e3131414a992951a6ba21f3a9a24c28ccc529b64a35193bc6f8260885215/detection" target="_blank" class="nav-btn github" style="padding: 16px 20px; font-size: 14px; border-radius: 16px; border-color: rgba(46, 204, 113, 0.4); color: #2ecc71;">
-                    ✓ VT Android 0/66
-                </a>
-                <a href="https://www.virustotal.com/gui/home/upload" target="_blank" class="nav-btn github" style="padding: 16px 20px; font-size: 14px; border-radius: 16px; border-color: rgba(46, 204, 113, 0.4); color: #2ecc71;">
-                    ✓ VT Windows Чисто
-                </a>
-                <a href="https://github.com/byedpirussia/byedpirussia" target="_blank" class="nav-btn github" style="padding: 16px 20px; font-size: 14px; border-radius: 16px;">
-                    GitHub ⭐
-                </a>
-            </div>
-
-            <!-- Анонс Windows v1.3.4 -->
-            <div style="max-width: 680px; margin: -30px auto 40px; background: rgba(37, 99, 235, 0.08); border: 1px solid rgba(37, 99, 235, 0.35); border-radius: 14px; padding: 12px 18px; font-size: 13px; color: #60a5fa; text-align: left;">
-                ✨ <strong>Новый релиз Windows v1.3.4 (.NET 8 WPF):</strong> аутентичный интерфейс в стиле Windows 11 Fluent Design &amp; DWM Mica Alt, перенос всех 32 стратегий из Android, встроенный автоподбор стратегий (бенчмарк на YouTube и Discord), генератор и сохранение ключей Cloudflare WARP, системный прокси и виртуальный адаптер Wintun TUN (L3 gVisor + DNS hijack).
-            </div>
-
-            <!-- Скриншот приложения -->
-            <div class="showcase">
-                <img src="screenshot.png" alt="ByeDPI Russia UI">
-            </div>
-        </section>
-
-        <!-- Главные инструменты -->
-        <section class="features">
-            <h2 class="section-title">Всё необходимое в одном приложении</h2>
-            <p class="section-subtitle">Гибкие протоколы и удобная настройка под ваши задачи</p>
-
-            <div class="grid-cards">
-                <!-- Карточка 1: Динамический остров -->
-                <div class="feature-card">
-                    <div class="feature-icon">🏝️</div>
-                    <h3 class="feature-title">Динамический остров</h3>
-                    <p class="feature-desc">
-                        Нативная интеграция с Xiaomi HyperOS Focus Notifications. Компактная статус-бар капсула вокруг выреза камеры и быстрые кнопки мгновенного переключения режимов (ByeDPI, WARP, VLESS, OpenFLUX) прямо из шторки.
-                    </p>
-                    <span class="feature-tag">HyperOS &amp; Focus</span>
-                </div>
-
-                <!-- Карточка 2: ByeDPI -->
-                <div class="feature-card">
-                    <div class="feature-icon">🛡️</div>
-                    <h3 class="feature-title">ByeDPI Engine</h3>
-                    <p class="feature-desc">
-                        Десинхронизация пакетов на уровне DPI (ТСПУ). Прямой доступ к YouTube, Discord и сайтам без потери скорости и без передачи трафика третьим лицам. 32 готовые стратегии и бенчмарк автоподбора.
-                    </p>
-                    <span class="feature-tag">Без потери скорости</span>
-                </div>
-
-                <!-- Карточка 3: Xray -->
-                <div class="feature-card">
-                    <div class="feature-icon">🚀</div>
-                    <h3 class="feature-title">Xray &amp; Подписки Б/С</h3>
-                    <p class="feature-desc">
-                        Универсальный клиент VLESS Reality, Shadowsocks, Trojan, HY2. Встроенные проверенные подписки белых списков (ru-wbl) для работы во время ограничений мобильной связи.
-                    </p>
-                    <span class="feature-tag">VLESS / Reality / ru-wbl</span>
-                </div>
-
-                <!-- Карточка 4: WARP -->
-                <div class="feature-card">
-                    <div class="feature-icon">🌐</div>
-                    <h3 class="feature-title">AmneziaWG WARP</h3>
-                    <p class="feature-desc">
-                        Полноценный туннель Cloudflare WARP на ядре AmneziaWG (AWG 2.0). Автоматический генератор конфигов, ручной импорт файлов .conf, авто-переподключение, замер пинга и выбор DNS-серверов.
-                    </p>
-                    <span class="feature-tag">WireGuard 2.0 &amp; Импорт</span>
-                </div>
-
-                <!-- Карточка 5: OpenFLUX -->
-                <div class="feature-card">
-                    <div class="feature-icon">🌊</div>
-                    <h3 class="feature-title">OpenFLUX (Б/С)</h3>
-                    <p class="feature-desc">
-                        Маскировка трафика через разрешенные сервисы («белые списки»): Яндекс Документы, Волга, Mail.ru, Cups.online Centrifugo, MAX/OneMe WebRTC. Режимы VPN и SOCKS5.
-                    </p>
-                    <span class="feature-tag">Обход белых списков</span>
-                </div>
-
-                <!-- Карточка 6: TG Proxy -->
-                <div class="feature-card">
-                    <div class="feature-icon">✈️</div>
-                    <h3 class="feature-title">Telegram MTProto</h3>
-                    <p class="feature-desc">
-                        Локальный WebSocket-прокси через Cloudflare. Постоянный сохранённый секрет (больше не сбрасывается!), запуск в один тап и защита от любых блокировок Telegram.
-                    </p>
-                    <span class="feature-tag">Постоянный секрет</span>
-                </div>
-
-                <!-- Карточка 7: Резервное копирование -->
-                <div class="feature-card">
-                    <div class="feature-icon">💾</div>
-                    <h3 class="feature-title">Backup &amp; Restore</h3>
-                    <p class="feature-desc">
-                        Полный экспорт и импорт всех настроек, подписок, VLESS-ключей, профилей WARP и правил Split Tunneling в JSON или буфер обмена. Перенос между телефоном и ТВ в 1 клик.
-                    </p>
-                    <span class="feature-tag">JSON / Буфер обмена</span>
-                </div>
-
-                <!-- Карточка 8: Android TV -->
-                <div class="feature-card">
-                    <div class="feature-icon">📺</div>
-                    <h3 class="feature-title">Android TV &amp; D-Pad</h3>
-                    <p class="feature-desc">
-                        Нативная интеграция в Leanback-лончер Android TV и медиаприставок. Плавная навигация с пульта ДУ, подсветка фокуса карточек и переключение служб кнопкой DPAD_CENTER.
-                    </p>
-                    <span class="feature-tag">Пульт ДУ &amp; Leanback</span>
-                </div>
-
-                <!-- Карточка 9: Камуфляж приложения -->
-                <div class="feature-card">
-                    <div class="feature-icon">🎭</div>
-                    <h3 class="feature-title">Камуфляж и маскировка</h3>
-                    <p class="feature-desc">
-                        Мгновенная маскировка иконки и названия приложения под «Калькулятор», «Заметки» или «Часы» через системные activity-alias прямо из настроек без перезагрузки устройства.
-                    </p>
-                    <span class="feature-tag">Скрытность &amp; Безопасность</span>
-                </div>
-
-                <!-- Карточка 10: Anti-Tamper Guard -->
-                <div class="feature-card">
-                    <div class="feature-icon">🛡️</div>
-                    <h3 class="feature-title">Anti-Tamper Redflag</h3>
-                    <p class="feature-desc">
-                        Аппаратная проверка целостности APK и подписи разработчика. При обнаружении сторонних модификаций отображает предупреждающий баннер со ссылкой на GitHub и обязательным 7-секундным таймером.
-                    </p>
-                    <span class="feature-tag">Защита от мододелов</span>
-                </div>
-            </div>
-        </section>
-
-        <!-- Футер -->
-        <footer>
-            <p>
-                ByeDPI Russia — Open Source проект под лицензией <a href="https://github.com/byedpirussia/byedpirussia/blob/main/LICENSE" target="_blank">MIT</a>.<br>
-                Посетите наш репозиторий на <a href="https://github.com/byedpirussia/byedpirussia" target="_blank">GitHub</a>.
-            </p>
-        </footer>
+  <header class="site-header" id="siteHeader">
+    <div class="wrap header-inner">
+      <a class="brand" href="#">
+        <img src="icon.png" alt="ByeDPI Россия" width="30" height="30">
+        <span>ByeDPI Россия</span>
+      </a>
+      <nav class="site-nav" aria-label="Основная навигация">
+        <a href="#modes">Режимы</a>
+        <a href="#devices">Устройства</a>
+        <a href="#downloads">Скачать</a>
+        <a href="https://t.me/ByedpiRussia" target="_blank" rel="noopener">Telegram</a>
+        <a href="https://github.com/byedpirussia/byedpirussia" target="_blank" rel="noopener">GitHub</a>
+      </nav>
     </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <h1>Свободный интернет без лишних настроек</h1>
+        <p class="hero-sub">Локальный обход DPI, Cloudflare WARP с AmneziaWG 3.1, VLESS и TG Proxy в одном приложении для Android и Android TV.</p>
+        <a class="primary-cta" id="heroDownloadBtn" href="https://github.com/byedpirussia/byedpirussia/releases/download/v1.7.4/ByeDPI-Russia-Android-v1.7.4-Xray.apk">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v12"></path>
+            <path d="m7 10 5 5 5-5"></path>
+            <path d="M5 21h14"></path>
+          </svg>
+          <span id="heroDownloadLabel">Скачать v1.7.4 (Android)</span>
+        </a>
+        <p class="hero-note" id="heroMeta">Открытый исходный код · без рекламы и подписок · Android 7+ и Android TV</p>
+      </div>
+    </section>
+
+    <section class="stage-section" id="modes">
+      <div class="wrap">
+        <div class="stage-shell">
+          <div class="stage-top">
+            <span class="stage-title">Четыре режима работы в одном интерфейсе</span>
+            <div class="segmented" role="tablist" aria-label="Выбор режима приложения">
+              <button type="button" role="tab" aria-selected="true" data-mode="warp">WARP</button>
+              <button type="button" role="tab" aria-selected="false" data-mode="byedpi">ByeDPI</button>
+              <button type="button" role="tab" aria-selected="false" data-mode="vless">VLESS</button>
+              <button type="button" role="tab" aria-selected="false" data-mode="tg">TG Proxy</button>
+            </div>
+          </div>
+
+          <div class="stage-grid">
+            <div class="phone-frame" aria-label="Интерактивный макет главного экрана">
+              <div class="phone-bar">
+                <span class="phone-brand">ByeDPI Россия</span>
+                <span id="phoneVer">1.7.4</span>
+              </div>
+
+              <button type="button" class="power-btn is-on" id="powerBtn" aria-label="Переключить подключение в макете">
+                <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 2v10"></path>
+                  <path d="M18.4 6.6a9 9 0 1 1-12.77.04"></path>
+                </svg>
+              </button>
+
+              <div class="phone-status" id="phoneStatus">Подключено</div>
+              <div class="phone-substatus" id="phoneSub">WARP · загрузчик 1.7.4</div>
+
+              <div class="phone-rows" id="phoneRows">
+                <div class="phone-row"><span>Протокол</span><span>AWG 1.0 - 3.1</span></div>
+                <div class="phone-row"><span>Генератор</span><span>4 своих зеркала</span></div>
+                <div class="phone-row"><span>Локация</span><span>RU / Foreign (бета)</span></div>
+              </div>
+            </div>
+
+            <div class="stage-info" id="modeDetails">
+              <h2 id="modeTitle">Cloudflare WARP с обфускацией AWG 3.1</h2>
+              <p id="modeDesc">Генерирует рабочие конфиги через 4 собственных зеркала без сторонних сервисов. Поддерживает полный стек AmneziaWG (junk-пакеты, QUIC-маска I1, padding, RandomTrailers и DisableCookies), выбор русского или иностранного IP и одновременную работу с TG Proxy.</p>
+              <ul class="feature-list" id="modeList">
+                <li><span class="k">Загрузчики</span><span class="v">6 версий (от 1.6 до 1.7.4)</span></li>
+                <li><span class="k">Параметры генерации</span><span class="v">Выбор IP, DNS, IPv6 и профиля AWG</span></li>
+                <li><span class="k">Конфиги</span><span class="v">История, переименование и пресеты обхода</span></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="devices">
+      <div class="wrap split-editorial">
+        <div>
+          <h2>Удобно на телефоне и с пульта на Android TV</h2>
+          <p>Интерфейс собран на Material 3 Expressive без перегруженных меню. Главный экран переведён на русский, английский и персидский, поддерживает светлую, тёмную и чистую AMOLED-тему с плавной анимацией переключения.</p>
+        </div>
+        <div class="points">
+          <div class="point">
+            <h3>Полное управление с пульта TV</h3>
+            <p>Кнопка подключения, переключатель режимов, выбор стратегий и конфигов WARP работают с D-Pad без мыши и лишних экранов при первом запуске.</p>
+          </div>
+          <div class="point">
+            <h3>Раздельное туннелирование</h3>
+            <p>Выбирайте приложения, которые должны идти в обход или напрямую. Клиенты Telegram защищены от случайного исключения в WARP.</p>
+          </div>
+          <div class="point">
+            <h3>Проверка скорости прямо на главной</h3>
+            <p>Встроенный тест показывает реальную скорость загрузки, отдачи и пинг через активный туннель, не заставляя ставить сторонние утилиты.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="downloads">
+      <div class="wrap">
+        <div class="downloads-head">
+          <div>
+            <h2>Скачать последнюю версию</h2>
+            <p id="releaseSummary">Актуальный релиз v1.7.4 с автоматическими обновлениями внутри приложения.</p>
+          </div>
+        </div>
+
+        <div class="release-table">
+          <div class="release-row">
+            <div>
+              <div class="release-name">Android · Xray (основная)</div>
+              <div class="release-meta" id="xrayMeta">v1.7.4 · ByeDPI-Russia-Android-v1.7.4-Xray.apk</div>
+            </div>
+            <div class="release-desc">Полная сборка для большинства устройств: ByeDPI, WARP (AWG / MASQUE), VLESS на ядре Xray и TG Proxy.</div>
+            <a class="row-action" id="xrayLink" href="https://github.com/byedpirussia/byedpirussia/releases/download/v1.7.4/ByeDPI-Russia-Android-v1.7.4-Xray.apk">Скачать APK</a>
+          </div>
+
+          <div class="release-row">
+            <div>
+              <div class="release-name">Android · Sing-Box</div>
+              <div class="release-meta" id="singboxMeta">v1.7.4 · ByeDPI-Russia-Android-v1.7.4-SingBox.apk</div>
+            </div>
+            <div class="release-desc">Альтернативная сборка с ядром Sing-Box для пользователей, которым нужна именно эта ветка.</div>
+            <a class="row-action secondary" id="singboxLink" href="https://github.com/byedpirussia/byedpirussia/releases/download/v1.7.4/ByeDPI-Russia-Android-v1.7.4-SingBox.apk">Скачать APK</a>
+          </div>
+        </div>
+
+        <div class="links-row">
+          <a id="allReleasesLink" href="https://github.com/byedpirussia/byedpirussia/releases" target="_blank" rel="noopener">Все релизы на GitHub</a>
+          <a href="https://t.me/ByedpiRussia" target="_blank" rel="noopener">Канал обновлений в Telegram</a>
+          <a href="https://github.com/byedpirussia/byedpirussia" target="_blank" rel="noopener">Исходный код</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap footer-inner">
+      <p class="disclaimer">Программное обеспечение распространяется исключительно в ознакомительных и исследовательских целях. Разработчики не предоставляют собственные прокси-серверы, не собирают трафик, а пользователь самостоятельно несёт полную ответственность за использование приложения перед местным законодательством.</p>
+      <div class="footer-links">
+        <a href="https://github.com/byedpirussia/byedpirussia" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://t.me/ByedpiRussia" target="_blank" rel="noopener">@ByedpiRussia</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const header = document.getElementById('siteHeader');
+    window.addEventListener('scroll', () => {
+      header.classList.toggle('is-scrolled', window.scrollY > 12);
+    }, { passive: true });
+
+    const MODES = {
+      warp: {
+        subOn: 'WARP · загрузчик 1.7.4',
+        subOff: 'WARP · нажмите для запуска',
+        title: 'Cloudflare WARP с обфускацией AWG 3.1',
+        desc: 'Генерирует рабочие конфиги через 4 собственных зеркала без сторонних сервисов. Поддерживает полный стек AmneziaWG (junk-пакеты, QUIC-маска I1, padding, RandomTrailers и DisableCookies), выбор русского или иностранного IP и одновременную работу с TG Proxy.',
+        phoneRows: [
+          ['Протокол', 'AWG 1.0 - 3.1'],
+          ['Генератор', '4 своих зеркала'],
+          ['Локация', 'RU / Foreign (бета)']
+        ],
+        list: [
+          ['Загрузчики', '6 версий (от 1.6 до 1.7.4)'],
+          ['Параметры генерации', 'Выбор IP, DNS, IPv6 и профиля AWG'],
+          ['Конфиги', 'История, переименование и пресеты обхода']
+        ]
+      },
+      byedpi: {
+        subOn: 'ByeDPI · локальный обход DPI',
+        subOff: 'ByeDPI · нажмите для запуска',
+        title: 'Локальный обход DPI без внешних серверов',
+        desc: 'Фрагментирует и маскирует TLS-заголовки прямо на устройстве, не прогоняя трафик через сторонние серверы и не режа скорость. Подходит для YouTube, Discord и других сервисов на домашнем Wi-Fi и мобильных сетях.',
+        phoneRows: [
+          ['Стратегии', '52 пресета под РФ'],
+          ['Операторы', 'МТС, МегаФон, Т2, Билайн'],
+          ['Задержка', 'Без лишнего хопа']
+        ],
+        list: [
+          ['База стратегий', '52 готовых пресета для операторов РФ'],
+          ['Подбор', 'Автоматический тест рабочих стратегий'],
+          ['Режим работы', 'Локальный VPN или SOCKS5-прокси']
+        ]
+      },
+      vless: {
+        subOn: 'VLESS · Xray Core',
+        subOff: 'VLESS · нажмите для запуска',
+        title: 'VLESS с Reality и транспортом XHTTP',
+        desc: 'Импорт готовых ключей и подписок VLESS в один клик. Ядро Xray вынесено в отдельный изолированный процесс, чтобы не конфликтовать с WARP и стабильно держать соединение.',
+        phoneRows: [
+          ['Ядро', 'Xray Core (:vless)'],
+          ['Транспорт', 'TCP, gRPC, WS, XHTTP'],
+          ['Безопасность', 'Reality / TLS / uTLS']
+        ],
+        list: [
+          ['Совместимость', 'Поддержка Reality, ALPN, spx и XHTTP'],
+          ['Изоляция', 'Отдельный процесс для стабильной работы'],
+          ['Импорт', 'Ссылки vless:// и подписки из буфера']
+        ]
+      },
+      tg: {
+        subOn: 'TG Proxy · активен на 127.0.0.1',
+        subOff: 'TG Proxy · нажмите для запуска',
+        title: 'Встроенный прокси для Telegram',
+        desc: 'Работает в отдельном процессе :tgproxy и может быть включён одновременно с WARP, ByeDPI или VLESS. Убирает бесконечное «Соединение...» в Telegram и подключается по одной кнопке.',
+        phoneRows: [
+          ['Процесс', 'Изолированный :tgproxy'],
+          ['Совместимость', 'Работает вместе с WARP'],
+          ['Подключение', 'В 1 клик в Telegram']
+        ],
+        list: [
+          ['Параллельная работа', 'Не отключает WARP, ByeDPI и VLESS'],
+          ['Стабильность', 'Изолированный Go-рантайм без вылетов'],
+          ['Быстрый старт', 'Кнопка моментального добавления в Telegram']
+        ]
+      }
+    };
+
+    let currentMode = 'warp';
+    let isConnected = true;
+
+    const tabs = document.querySelectorAll('.segmented button');
+    const powerBtn = document.getElementById('powerBtn');
+    const phoneStatus = document.getElementById('phoneStatus');
+    const phoneSub = document.getElementById('phoneSub');
+    const phoneRows = document.getElementById('phoneRows');
+    const modeTitle = document.getElementById('modeTitle');
+    const modeDesc = document.getElementById('modeDesc');
+    const modeList = document.getElementById('modeList');
+
+    function renderMode() {
+      const m = MODES[currentMode];
+      tabs.forEach(btn => {
+        btn.setAttribute('aria-selected', btn.dataset.mode === currentMode ? 'true' : 'false');
+      });
+      powerBtn.classList.toggle('is-on', isConnected);
+      phoneStatus.textContent = isConnected ? 'Подключено' : 'Отключено';
+      phoneSub.textContent = isConnected ? m.subOn : m.subOff;
+      phoneRows.innerHTML = m.phoneRows
+        .map(([k, v]) => `<div class="phone-row"><span>${k}</span><span>${v}</span></div>`)
+        .join('');
+      modeTitle.textContent = m.title;
+      modeDesc.textContent = m.desc;
+      modeList.innerHTML = m.list
+        .map(([k, v]) => `<li><span class="k">${k}</span><span class="v">${v}</span></li>`)
+        .join('');
+    }
+
+    tabs.forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentMode = btn.dataset.mode;
+        renderMode();
+      });
+    });
+
+    powerBtn.addEventListener('click', () => {
+      isConnected = !isConnected;
+      renderMode();
+    });
+
+    // Подгружаем актуальный релиз с GitHub API (фоллбэк на v1.7.4 уже зашит в HTML)
+    fetch('https://api.github.com/repos/byedpirussia/byedpirussia/releases/latest')
+      .then(r => (r.ok ? r.json() : null))
+      .then(rel => {
+        if (!rel || !rel.tag_name || !Array.isArray(rel.assets)) return;
+        const ver = rel.tag_name;
+        const cleanVer = ver.replace(/^v/, '');
+        const xray = rel.assets.find(a => /xray.*\.apk$/i.test(a.name));
+        const singbox = rel.assets.find(a => /singbox.*\.apk$/i.test(a.name));
+
+        document.getElementById('phoneVer').textContent = cleanVer;
+        document.getElementById('releaseSummary').textContent =
+          `Актуальный релиз ${ver} с автоматическими обновлениями внутри приложения.`;
+
+        if (xray) {
+          const mb = (xray.size / (1024 * 1024)).toFixed(0);
+          document.getElementById('heroDownloadBtn').href = xray.browser_download_url;
+          document.getElementById('heroDownloadLabel').textContent = `Скачать ${ver} (Android)`;
+          document.getElementById('xrayLink').href = xray.browser_download_url;
+          document.getElementById('xrayMeta').textContent = `${ver} · ${xray.name} · ${mb} МБ`;
+        }
+        if (singbox) {
+          const mb = (singbox.size / (1024 * 1024)).toFixed(0);
+          document.getElementById('singboxLink').href = singbox.browser_download_url;
+          document.getElementById('singboxMeta').textContent = `${ver} · ${singbox.name} · ${mb} МБ`;
+        }
+      })
+      .catch(() => {});
+  </script>
 </body>
 </html>
