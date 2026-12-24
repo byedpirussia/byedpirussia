@@ -8,9 +8,11 @@
   <link rel="icon" type="image/png" href="icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Unbounded:wght@600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
+      --font-display: 'Unbounded', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-body: 'Golos Text', -apple-system, BlinkMacSystemFont, sans-serif;
       --bg: #f4f5f2;
       --surface: #ffffff;
       --surface-alt: #eaece7;
@@ -22,7 +24,7 @@
       --accent-tint: #e8eefc;
       --ok: #15803d;
 
-      --text-heading: clamp(1.75rem, 3vw, 2.35rem);
+      --text-heading: clamp(1.5rem, 2.6vw, 2.05rem);
       --text-body: 1.0625rem;
       --text-sm: 0.875rem;
 
@@ -43,7 +45,7 @@
     }
 
     body {
-      font-family: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: var(--font-body);
       background-color: var(--bg);
       color: var(--ink);
       font-size: var(--text-body);
@@ -94,9 +96,10 @@
       align-items: center;
       gap: 10px;
       text-decoration: none;
-      font-size: 1.1875rem;
-      font-weight: 800;
-      letter-spacing: -0.025em;
+      font-family: var(--font-display);
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
       white-space: nowrap;
     }
 
@@ -133,11 +136,12 @@
     }
 
     .hero h1 {
-      font-size: clamp(2.85rem, 7vw, 5.75rem);
-      font-weight: 800;
-      line-height: 0.96;
-      letter-spacing: -0.045em;
-      max-width: 14ch;
+      font-family: var(--font-display);
+      font-size: clamp(2.25rem, 5.2vw, 4.35rem);
+      font-weight: 700;
+      line-height: 1.06;
+      letter-spacing: -0.03em;
+      max-width: 16ch;
       margin: 0 auto 24px;
       color: var(--ink);
     }
@@ -340,10 +344,11 @@
 
     /* Stage details */
     .stage-info h2 {
+      font-family: var(--font-display);
       font-size: var(--text-heading);
-      font-weight: 800;
-      letter-spacing: -0.03em;
-      line-height: 1.12;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.18;
       margin-bottom: 16px;
     }
 
@@ -392,10 +397,11 @@
     }
 
     .band h2 {
+      font-family: var(--font-display);
       font-size: var(--text-heading);
-      font-weight: 800;
-      letter-spacing: -0.03em;
-      line-height: 1.12;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.18;
       margin-bottom: 16px;
     }
 
