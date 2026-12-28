@@ -25,3 +25,12 @@ dist-windows/
 
 byedpi-core/target/
 
+# Private in-app Firebase Chat (hidden from GitHub)
+chat_secrets.properties
+chat-firebase-rules.json
+app/google-services.json
+app/src/main/java/io/github/dovecoteescapee/byedpi/chat/
+app/src/main/res/layout/activity_chat.xml
+app/src/main/res/layout/item_chat_message.xml
+
+

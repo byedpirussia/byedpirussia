@@ -16,7 +16,7 @@ import io.github.dovecoteescapee.byedpi.activities.SettingsActivity
 import io.github.dovecoteescapee.byedpi.activities.UnifiedSettingsActivity
 
 object BottomNavHelper {
-    enum class Tab { HOME, SETTINGS, CORE, APPEARANCE }
+    enum class Tab { HOME, CHAT, SETTINGS, CORE, APPEARANCE }
 
     fun isAndroidTv(activity: Activity): Boolean {
         val uiModeManager = activity.getSystemService(android.content.Context.UI_MODE_SERVICE) as? android.app.UiModeManager
@@ -39,8 +39,15 @@ object BottomNavHelper {
             insets
         }
 
+        val chatClass = try {
+            Class.forName("io.github.dovecoteescapee.byedpi.chat.ChatActivity")
+        } catch (_: ClassNotFoundException) {
+            null
+        }
+
         val tabs = listOf(
             Triple(Tab.HOME, R.id.nav_home, Pair(R.id.nav_home_icon, R.id.nav_home_text)),
+            Triple(Tab.CHAT, R.id.nav_chat, Pair(R.id.nav_chat_icon, R.id.nav_chat_text)),
             Triple(Tab.SETTINGS, R.id.nav_settings, Pair(R.id.nav_settings_icon, R.id.nav_settings_text)),
             Triple(Tab.CORE, R.id.nav_core, Pair(R.id.nav_core_icon, R.id.nav_core_text)),
             Triple(Tab.APPEARANCE, R.id.nav_appearance, Pair(R.id.nav_appearance_icon, R.id.nav_appearance_text))
@@ -50,6 +57,10 @@ object BottomNavHelper {
 
         tabs.forEach { (tab, containerId, pair) ->
             val container = activity.findViewById<View>(containerId) ?: return@forEach
+            if (tab == Tab.CHAT && chatClass == null) {
+                container.visibility = View.GONE
+                return@forEach
+            }
             val icon = activity.findViewById<ImageView>(pair.first)
             val text = activity.findViewById<TextView>(pair.second)
 
@@ -81,6 +92,8 @@ object BottomNavHelper {
                         ?: Intent(activity, MainActivity::class.java)).apply {
                         addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
                     }
+                } else if (tab == Tab.CHAT && chatClass != null) {
+                    Intent(activity, chatClass)
                 } else {
                     val targetClass = when (tab) {
                         Tab.SETTINGS -> UnifiedSettingsActivity::class.java

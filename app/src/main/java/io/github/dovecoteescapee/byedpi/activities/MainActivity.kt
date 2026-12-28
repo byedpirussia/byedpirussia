@@ -2331,6 +2331,20 @@ class MainActivity : BaseActivity() {
         binding.navHome.setOnClickListener {
             binding.scrollView.smoothScrollTo(0, 0)
         }
+        val chatActivityClass = try {
+            Class.forName("io.github.dovecoteescapee.byedpi.chat.ChatActivity")
+        } catch (_: ClassNotFoundException) {
+            null
+        }
+        if (chatActivityClass == null) {
+            binding.navChat.visibility = View.GONE
+        } else {
+            binding.navChat.setOnClickListener {
+                startActivity(Intent(this, chatActivityClass))
+                @Suppress("DEPRECATION")
+                overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+            }
+        }
         binding.navSettings.setOnClickListener {
             startActivity(Intent(this, UnifiedSettingsActivity::class.java))
             @Suppress("DEPRECATION")
@@ -2416,6 +2430,7 @@ class MainActivity : BaseActivity() {
         TvNavigationHelper.setupButtonFocus(binding.btnHomeTgOpen)
         TvNavigationHelper.setupButtonFocus(binding.btnHomeSpeedtest)
         TvNavigationHelper.setupButtonFocus(binding.navHome)
+        TvNavigationHelper.setupButtonFocus(binding.navChat)
         TvNavigationHelper.setupButtonFocus(binding.navSettings)
         TvNavigationHelper.setupButtonFocus(binding.navCore)
         TvNavigationHelper.setupButtonFocus(binding.navAppearance)

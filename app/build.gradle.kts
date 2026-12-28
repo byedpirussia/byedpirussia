@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
 }
@@ -10,9 +12,20 @@ android {
         applicationId = "com.byedpifork.russia"
         minSdk = 26
         targetSdk = 35
-        versionCode = 49
+        versionCode = 50
         val randomBuild4 = (1000..9999).random()
-        versionName = "1.7.4"
+        versionName = "1.7.5-beta1"
+
+        // Приватные ключи чата из chat_secrets.properties (в .gitignore, на GitHub не попадают)
+        val chatSecretsFile = rootProject.file("chat_secrets.properties")
+        val chatProps = Properties()
+        if (chatSecretsFile.exists()) {
+            chatSecretsFile.inputStream().use { chatProps.load(it) }
+        }
+        val chatDbUrl = chatProps.getProperty("CHAT_FIREBASE_DB_URL", "").trim().trimEnd('/')
+        val chatApiKey = chatProps.getProperty("CHAT_FIREBASE_API_KEY", "").trim()
+        buildConfigField("String", "CHAT_DB_URL", "\"$chatDbUrl\"")
+        buildConfigField("String", "CHAT_API_KEY", "\"$chatApiKey\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

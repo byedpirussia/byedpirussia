@@ -131,6 +131,14 @@
             android:theme="@style/Theme.ByeDPI.NoActionBar"
             android:exported="true"/>
 
+        <activity
+            android:name=".chat.ChatActivity"
+            android:label="Чат"
+            android:theme="@style/Theme.ByeDPI.NoActionBar"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="false"
+            tools:ignore="MissingClass" />
+
         <service android:name=".services.ByeDpiVpnService"
             android:permission="android.permission.BIND_VPN_SERVICE"
             android:foregroundServiceType="specialUse"
