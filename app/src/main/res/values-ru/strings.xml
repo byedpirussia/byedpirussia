@@ -257,4 +257,10 @@
     <string name="nav_settings">Настройки</string>
     <string name="nav_core">Ядро</string>
     <string name="nav_appearance">Оформление</string>
+    <string name="home_warp_exclude_lan_title">Исключение для LAN (локальной сети)</string>
+    <string name="home_warp_exclude_lan_sub">Роутер, ПК, ТВ и устройства в Wi-Fi идут напрямую</string>
+    <string name="home_warp_exclude_lan_enabled">Исключение LAN включено</string>
+    <string name="home_warp_exclude_lan_disabled">Исключение LAN отключено</string>
+    <string name="home_warp_exclude_lan_enabled_reconnecting">Исключение LAN включено · переподключаю WARP…</string>
+    <string name="home_warp_exclude_lan_disabled_reconnecting">Исключение LAN отключено · переподключаю WARP…</string>
 </resources>

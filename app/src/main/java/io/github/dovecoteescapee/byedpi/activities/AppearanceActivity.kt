@@ -309,6 +309,23 @@ class AppearanceActivity : BaseActivity() {
             AppearanceManager.setWinterMode(this, isChecked)
             showRestartBanner()
         }
+
+        val isNewYearAvailable = io.github.dovecoteescapee.byedpi.utility.NewYearGreetingDialog.isAvailableNow()
+        val nyVis = if (isNewYearAvailable) android.view.View.VISIBLE else android.view.View.GONE
+        binding.dividerNewyearGreeting.visibility = nyVis
+        binding.btnOpenNewyearGreeting.visibility = nyVis
+        binding.btnOpenNewyearGreeting.setOnClickListener {
+            io.github.dovecoteescapee.byedpi.utility.NewYearGreetingDialog.show(
+                activity = this,
+                initialWinterChecked = AppearanceManager.isWinterMode(this)
+            ) { keepWinter ->
+                if (AppearanceManager.isWinterMode(this) != keepWinter) {
+                    AppearanceManager.setWinterMode(this, keepWinter)
+                    binding.switchWinterMode.isChecked = keepWinter
+                    showRestartBanner()
+                }
+            }
+        }
     }
 
     private fun updatePreview() {

@@ -3,23 +3,72 @@
     android:height="48dp"
     android:viewportWidth="48"
     android:viewportHeight="48">
+    <!-- Subtle Star Halo -->
+    <path
+        android:fillColor="#44FFD54F"
+        android:pathData="M24,6.5 m-6.5,0 a6.5,6.5 0 1,0 13,0 a6.5,6.5 0 1,0 -13,0" />
     <!-- Trunk -->
     <path
         android:fillColor="#6D4C41"
-        android:pathData="M21,38h6v6h-6z" />
-    <!-- Tree tiers (bright festive green) -->
+        android:pathData="M21,38.5h6v5.5c0,0.8 -0.7,1.5 -1.5,1.5h-3c-0.8,0 -1.5,-0.7 -1.5,-1.5z" />
+    <!-- Bottom Tier (Deep Festive Evergreen) -->
+    <path
+        android:fillColor="#1B5E20"
+        android:pathData="M24,22 L8.5,39.2 C7.8,40 8.4,41 9.4,41 L38.6,41 C39.6,41 40.2,40 39.5,39.2 Z" />
+    <!-- Middle Tier -->
     <path
         android:fillColor="#2E7D32"
-        android:pathData="M24,6 L14,19 L19,19 L11,29 L17,29 L9,38 L39,38 L31,29 L37,29 L29,19 L34,19 Z" />
-    <!-- Glowing Golden Star -->
+        android:pathData="M24,14 L11,29.8 C10.4,30.5 10.9,31.5 11.9,31.5 L36.1,31.5 C37.1,31.5 37.6,30.5 37,29.8 Z" />
+    <!-- Top Tier (Bright Highlight Green) -->
+    <path
+        android:fillColor="#388E3C"
+        android:pathData="M24,7.5 L14.5,19.8 C13.9,20.5 14.5,21.5 15.4,21.5 L32.6,21.5 C33.5,21.5 34.1,20.5 33.5,19.8 Z" />
+    <!-- Snow-Dusted Branch Tips -->
+    <path
+        android:fillColor="#E3F2FD"
+        android:pathData="M15.4,21.5 Q18.5,20.2 21.5,21.5 Q24,20.4 26.5,21.5 Q29.5,20.2 32.6,21.5 L31.6,19.9 Q28.2,18.9 24,19.9 Q19.8,18.9 16.4,19.9 Z" />
+    <path
+        android:fillColor="#E3F2FD"
+        android:pathData="M12.2,31.5 Q16.2,29.9 20.4,31.5 Q24,30.2 27.6,31.5 Q31.8,29.9 35.8,31.5 L34.7,29.8 Q30.2,28.7 24,29.9 Q17.8,28.7 13.3,29.8 Z" />
+    <!-- Draped Golden Tinsel Ribbons -->
+    <path
+        android:strokeColor="#FFE082"
+        android:strokeWidth="1.35"
+        android:strokeLineCap="round"
+        android:pathData="M17.5,17.2 Q23.8,20.6 30.8,16.5" />
+    <path
+        android:strokeColor="#FFD54F"
+        android:strokeWidth="1.45"
+        android:strokeLineCap="round"
+        android:pathData="M14.2,26.8 Q24,31.2 34.2,25.8" />
+    <path
+        android:strokeColor="#FFE082"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:pathData="M11.6,36.4 Q24,41.2 36.8,35.6" />
+    <!-- Radiant Golden Star -->
     <path
         android:fillColor="#FFD54F"
-        android:pathData="M24,2 L25.5,5.5 L29,5.8 L26.3,8.1 L27.1,11.5 L24,9.7 L20.9,11.5 L21.7,8.1 L19,5.8 L22.5,5.5 Z" />
-    <!-- Lit Ornaments -->
-    <path android:fillColor="#FF5252" android:pathData="M21,16 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
-    <path android:fillColor="#40C4FF" android:pathData="M27,21 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
-    <path android:fillColor="#FFD740" android:pathData="M18,26 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
-    <path android:fillColor="#FF80AB" android:pathData="M26,30 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
-    <path android:fillColor="#69F0AE" android:pathData="M16,34 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
-    <path android:fillColor="#FF5252" android:pathData="M31,34 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
+        android:pathData="M24,1.6 L25.6,5.1 L29.4,5.5 L26.5,8.0 L27.3,11.7 L24,9.8 L20.7,11.7 L21.5,8.0 L18.6,5.5 L22.4,5.1 Z" />
+    <path
+        android:fillColor="#FFFDE7"
+        android:pathData="M24,3.8 L24.9,5.8 L27.0,6.0 L25.4,7.4 L25.8,9.4 L24,8.3 L22.2,9.4 L22.6,7.4 L21.0,6.0 L23.1,5.8 Z" />
+    <!-- Glossy Lit Ornaments -->
+    <path android:fillColor="#FF5252" android:pathData="M20.5,16.5 m-2.1,0 a2.1,2.1 0 1,0 4.2,0 a2.1,2.1 0 1,0 -4.2,0" />
+    <path android:fillColor="#40C4FF" android:pathData="M27.6,23.2 m-2.1,0 a2.1,2.1 0 1,0 4.2,0 a2.1,2.1 0 1,0 -4.2,0" />
+    <path android:fillColor="#FFD740" android:pathData="M17.5,27.0 m-2.2,0 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0" />
+    <path android:fillColor="#FF80AB" android:pathData="M25.5,33.5 m-2.2,0 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0" />
+    <path android:fillColor="#69F0AE" android:pathData="M15.4,36.2 m-2.1,0 a2.1,2.1 0 1,0 4.2,0 a2.1,2.1 0 1,0 -4.2,0" />
+    <path android:fillColor="#FF5252" android:pathData="M32.4,36.0 m-2.1,0 a2.1,2.1 0 1,0 4.2,0 a2.1,2.1 0 1,0 -4.2,0" />
+    <!-- Specular Shine Dots on Ornaments -->
+    <path android:fillColor="#CCFFFFFF" android:pathData="M19.8,15.8 m-0.65,0 a0.65,0.65 0 1,0 1.3,0 a0.65,0.65 0 1,0 -1.3,0" />
+    <path android:fillColor="#CCFFFFFF" android:pathData="M26.9,22.5 m-0.65,0 a0.65,0.65 0 1,0 1.3,0 a0.65,0.65 0 1,0 -1.3,0" />
+    <path android:fillColor="#CCFFFFFF" android:pathData="M16.8,26.3 m-0.65,0 a0.65,0.65 0 1,0 1.3,0 a0.65,0.65 0 1,0 -1.3,0" />
+    <path android:fillColor="#CCFFFFFF" android:pathData="M24.8,32.8 m-0.65,0 a0.65,0.65 0 1,0 1.3,0 a0.65,0.65 0 1,0 -1.3,0" />
+    <path android:fillColor="#CCFFFFFF" android:pathData="M14.7,35.5 m-0.65,0 a0.65,0.65 0 1,0 1.3,0 a0.65,0.65 0 1,0 -1.3,0" />
+    <path android:fillColor="#CCFFFFFF" android:pathData="M31.7,35.3 m-0.65,0 a0.65,0.65 0 1,0 1.3,0 a0.65,0.65 0 1,0 -1.3,0" />
+    <!-- Mini Gift Box at Base -->
+    <path android:fillColor="#EF5350" android:pathData="M29.5,39.5h6v5.5h-6z" />
+    <path android:fillColor="#FFD54F" android:pathData="M32,39.5h1.2v5.5h-1.2z" />
+    <path android:fillColor="#FFD54F" android:pathData="M29.5,41.8h6v1.1h-6z" />
 </vector>

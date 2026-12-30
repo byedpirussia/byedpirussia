@@ -12,9 +12,9 @@ android {
         applicationId = "com.byedpifork.russia"
         minSdk = 26
         targetSdk = 35
-        versionCode = 50
+        versionCode = 51
         val randomBuild4 = (1000..9999).random()
-        versionName = "1.7.5-beta1"
+        versionName = "1.7.5.2"
 
         // Приватные ключи чата из chat_secrets.properties (в .gitignore, на GitHub не попадают)
         val chatSecretsFile = rootProject.file("chat_secrets.properties")

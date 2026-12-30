@@ -1,6 +1,6 @@
 {
-  "version": "1.7.5 beta",
-  "apkUrlXray": "https://github.com/byedpirussia/byedpirussia/releases/download/v1.7.5-beta1/ByeDPI-Russia-Android-v1.7.5-beta1-Xray.apk",
-  "apkUrlSingBox": "https://github.com/byedpirussia/byedpirussia/releases/download/v1.7.5-beta1/ByeDPI-Russia-Android-v1.7.5-beta1-SingBox.apk",
-  "changelog": "Встроенный чат сообщества (доступен из нижней панели на всех экранах) с 3 комнатами: Общий, Помощь и Стратегии."
+  "version": "1.7.5.2",
+  "apkUrlXray": "https://github.com/byedpirussia/byedpirussia/releases/download/v1.7.5.2/ByeDPI-Russia-Android-v1.7.5.2-Xray.apk",
+  "apkUrlSingBox": "https://github.com/byedpirussia/byedpirussia/releases/download/v1.7.5.2/ByeDPI-Russia-Android-v1.7.5.2-SingBox.apk",
+  "changelog": "• Переключатель «Исключение для LAN (локальной сети)» в WARP на главной\n• Обновлённый интерфейс встроенного чата (аватары, группировка сообщений, разделители дат, кнопка прокрутки вниз и меню действий)\n• Живой баннер обратного отсчёта до Нового года и полноэкранное новогоднее поздравление с салютом (с 31 декабря)\n• Обновлённое зимнее оформление: кристальные снежинки, иней, еловая гирлянда и нарядная ёлка"
 }

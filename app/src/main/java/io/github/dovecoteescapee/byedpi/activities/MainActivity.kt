@@ -24,7 +24,9 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.dovecoteescapee.byedpi.R
 import io.github.dovecoteescapee.byedpi.data.*
 import io.github.dovecoteescapee.byedpi.databinding.ActivityMainBinding
@@ -103,6 +105,7 @@ class MainActivity : BaseActivity() {
 
     private var warpConnectJob: kotlinx.coroutines.Job? = null
     private var speedTestJob: kotlinx.coroutines.Job? = null
+    private var isSyncingWarpLanSwitch: Boolean = false
 
     private val warpVpnRegister =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -1931,6 +1934,28 @@ class MainActivity : BaseActivity() {
             showWarpConfigsDialog()
         }
 
+        binding.rowHomeWarpExcludeLan.setOnClickListener {
+            binding.switchHomeWarpExcludeLan.toggle()
+        }
+        binding.switchHomeWarpExcludeLan.setOnCheckedChangeListener { _, isChecked ->
+            if (isSyncingWarpLanSwitch) return@setOnCheckedChangeListener
+            if (WarpVpnService.isWarpExcludeLanEnabled(this) == isChecked) return@setOnCheckedChangeListener
+            WarpVpnService.setWarpExcludeLanEnabled(this, isChecked)
+            val isRunning = WarpVpnService.isRunning.value
+            val msgRes = when {
+                isChecked && isRunning -> R.string.home_warp_exclude_lan_enabled_reconnecting
+                isChecked -> R.string.home_warp_exclude_lan_enabled
+                isRunning -> R.string.home_warp_exclude_lan_disabled_reconnecting
+                else -> R.string.home_warp_exclude_lan_disabled
+            }
+            Toast.makeText(this, msgRes, Toast.LENGTH_SHORT).show()
+            if (isRunning) {
+                lifecycleScope.launch {
+                    WarpVpnService.restartSafely(this@MainActivity)
+                }
+            }
+        }
+
         binding.btnHomeWarpPreset.setOnClickListener {
             val loader = io.github.dovecoteescapee.byedpi.warp.loader.WarpLoaderManager.getActiveLoader(this)
             if (!loader.capabilities.supportsJunkPresets) {
@@ -2410,8 +2435,10 @@ class MainActivity : BaseActivity() {
         }
 
         // TV & D-Pad Remote Navigation (адаптация нового главного экрана под Android TV)
+        setupNewYearCountdownBanner()
         binding.m3HeroCard.isFocusable = false
         binding.m3HeroCard.isClickable = false
+        TvNavigationHelper.setupCardFocus(binding.cardHomeNewyearBanner)
         TvNavigationHelper.setupCardFocus(binding.m3StatusCircle)
         TvNavigationHelper.setupButtonFocus(binding.m3BtnDisconnectAll)
         TvNavigationHelper.setupButtonFocus(binding.segModeByedpi)
@@ -2422,6 +2449,7 @@ class MainActivity : BaseActivity() {
         TvNavigationHelper.setupButtonFocus(binding.rowHomeWarpConfig)
         TvNavigationHelper.setupButtonFocus(binding.btnHomeWarpProtoAwg)
         TvNavigationHelper.setupButtonFocus(binding.btnHomeWarpProtoMasque)
+        TvNavigationHelper.setupButtonFocus(binding.rowHomeWarpExcludeLan)
         TvNavigationHelper.setupButtonFocus(binding.btnHomeWarpPreset)
         TvNavigationHelper.setupButtonFocus(binding.rowHomeByedpiStrategy)
         TvNavigationHelper.setupButtonFocus(binding.btnHomeByedpiAuto)
@@ -2580,6 +2608,19 @@ class MainActivity : BaseActivity() {
         binding.m3HeroLoadingIndicator.visibility = if (isHeroConnecting) View.VISIBLE else View.GONE
         binding.m3StatusIcon.visibility = if (isHeroConnecting) View.GONE else View.VISIBLE
 
+        val isWinterActive = io.github.dovecoteescapee.byedpi.utility.AppearanceManager.isWinterMode(this)
+        val isDarkUi = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val frostStrokeColor = if (isDarkUi) {
+            android.graphics.Color.parseColor("#5580D8FF")
+        } else {
+            android.graphics.Color.parseColor("#6664B5F6")
+        }
+        binding.m3ContextCard.strokeWidth = if (isWinterActive) dpToPx(1f) else 0
+        binding.m3ContextCard.strokeColor = frostStrokeColor
+        binding.m3CardSpeedtest.strokeWidth = if (isWinterActive) dpToPx(1f) else 0
+        binding.m3CardSpeedtest.strokeColor = frostStrokeColor
+
         if (isAnyRunning) {
             io.github.dovecoteescapee.byedpi.utility.ExpressiveMotion.morphHeroButton(
                 card = binding.m3StatusCircle,
@@ -2587,12 +2628,14 @@ class MainActivity : BaseActivity() {
                 targetBgColor = colorPrimary,
                 animatePop = heroStateChanged
             )
-            binding.m3StatusCircle.strokeWidth = 0
-            if (io.github.dovecoteescapee.byedpi.utility.AppearanceManager.isWinterMode(this)) {
+            if (isWinterActive) {
+                binding.m3StatusCircle.strokeWidth = dpToPx(2.5f)
+                binding.m3StatusCircle.strokeColor = android.graphics.Color.parseColor("#CCFFD54F")
                 io.github.dovecoteescapee.byedpi.utility.ExpressiveMotion.swapIconExpressive(
                     binding.m3StatusIcon, R.drawable.ic_winter_tree_on, null
                 )
             } else {
+                binding.m3StatusCircle.strokeWidth = 0
                 io.github.dovecoteescapee.byedpi.utility.ExpressiveMotion.swapIconExpressive(
                     binding.m3StatusIcon, R.drawable.ic_shield_check_24, ColorStateList.valueOf(colorOnPrimary)
                 )
@@ -2605,13 +2648,12 @@ class MainActivity : BaseActivity() {
             if (isWarpRunning) activeList.add("WARP v${activeLoader.versionName}")
             if (isVlessRunning) activeList.add("VLESS")
             if (isTgRunning) activeList.add("TG")
-            val isWinter = io.github.dovecoteescapee.byedpi.utility.AppearanceManager.isWinterMode(this)
             binding.m3StatusSubtitle.text = activeList.joinToString(" • ")
             binding.tvHomeHeroHint.text = getString(
                 when {
-                    isSelectedModeRunning && isWinter -> R.string.home_tap_to_disconnect_winter
+                    isSelectedModeRunning && isWinterActive -> R.string.home_tap_to_disconnect_winter
                     isSelectedModeRunning -> R.string.home_tap_to_disconnect
-                    isWinter -> R.string.home_tap_to_connect_winter
+                    isWinterActive -> R.string.home_tap_to_connect_winter
                     else -> R.string.home_tap_to_connect
                 }
             )
@@ -2623,12 +2665,14 @@ class MainActivity : BaseActivity() {
                 targetBgColor = colorSurfaceContainerHigh,
                 animatePop = heroStateChanged
             )
-            binding.m3StatusCircle.strokeWidth = 0
-            if (io.github.dovecoteescapee.byedpi.utility.AppearanceManager.isWinterMode(this)) {
+            if (isWinterActive) {
+                binding.m3StatusCircle.strokeWidth = dpToPx(1.5f)
+                binding.m3StatusCircle.strokeColor = frostStrokeColor
                 io.github.dovecoteescapee.byedpi.utility.ExpressiveMotion.swapIconExpressive(
                     binding.m3StatusIcon, R.drawable.ic_winter_tree_off, null
                 )
             } else {
+                binding.m3StatusCircle.strokeWidth = 0
                 io.github.dovecoteescapee.byedpi.utility.ExpressiveMotion.swapIconExpressive(
                     binding.m3StatusIcon, R.drawable.ic_shield_off_24, ColorStateList.valueOf(colorOnSurface)
                 )
@@ -2641,9 +2685,8 @@ class MainActivity : BaseActivity() {
                 "tg" -> "TG Proxy"
                 else -> getString(R.string.home_warp_subtitle_loader, activeLoader.versionName)
             }
-            val isWinter = io.github.dovecoteescapee.byedpi.utility.AppearanceManager.isWinterMode(this)
             binding.tvHomeHeroHint.text = getString(
-                if (isWinter) R.string.home_tap_to_connect_winter else R.string.home_tap_to_connect
+                if (isWinterActive) R.string.home_tap_to_connect_winter else R.string.home_tap_to_connect
             )
             binding.m3BtnDisconnectAll.visibility = View.GONE
         }
@@ -2690,6 +2733,13 @@ class MainActivity : BaseActivity() {
         } else {
             binding.tvHomeWarpProtoNote.visibility = View.VISIBLE
             binding.tvHomeWarpProtoNote.text = getString(R.string.home_warp_only_awg, activeLoader.versionName)
+        }
+
+        val excludeLanNow = WarpVpnService.isWarpExcludeLanEnabled(this)
+        if (binding.switchHomeWarpExcludeLan.isChecked != excludeLanNow) {
+            isSyncingWarpLanSwitch = true
+            binding.switchHomeWarpExcludeLan.isChecked = excludeLanNow
+            isSyncingWarpLanSwitch = false
         }
 
         binding.rowHomeWarpPresetBox.alpha = if (activeCaps.supportsJunkPresets) 1.0f else 0.48f
@@ -3010,6 +3060,99 @@ class MainActivity : BaseActivity() {
             .show()
     }
 
+    private fun setupNewYearCountdownBanner() {
+        val density = resources.displayMetrics.density
+        binding.nyBannerInner.background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+            intArrayOf(
+                android.graphics.Color.parseColor("#0B1636"),
+                android.graphics.Color.parseColor("#16285A"),
+                android.graphics.Color.parseColor("#1D1D4B")
+            )
+        )
+        binding.nyBannerIconWrap.background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            setColor(android.graphics.Color.parseColor("#26FFD54F"))
+            setStroke((1.2f * density).toInt().coerceAtLeast(1), android.graphics.Color.parseColor("#77FFD54F"))
+        }
+        binding.tvNyBannerAction.background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            cornerRadius = 14f * density
+            setColor(android.graphics.Color.parseColor("#FFD54F"))
+        }
+
+        binding.cardHomeNewyearBanner.setOnClickListener {
+            if (io.github.dovecoteescapee.byedpi.utility.NewYearGreetingDialog.isAvailableNow()) {
+                io.github.dovecoteescapee.byedpi.utility.NewYearGreetingDialog.show(
+                    activity = this,
+                    initialWinterChecked = io.github.dovecoteescapee.byedpi.utility.AppearanceManager.isWinterMode(this)
+                ) { keepWinter ->
+                    io.github.dovecoteescapee.byedpi.utility.AppearanceManager.setWinterMode(this, keepWinter)
+                    updateWinterOverlay()
+                    updateM3State()
+                }
+            } else {
+                Toast.makeText(this, "Праздничное поздравление откроется 31 декабря 🎄", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    updateNewYearCountdownBannerTick()
+                    delay(1000L)
+                }
+            }
+        }
+    }
+
+    private fun updateNewYearCountdownBannerTick() {
+        val cal = java.util.Calendar.getInstance()
+        val month = cal.get(java.util.Calendar.MONTH)
+        val day = cal.get(java.util.Calendar.DAY_OF_MONTH)
+        val year = cal.get(java.util.Calendar.YEAR)
+
+        val showBanner = (month == java.util.Calendar.DECEMBER) ||
+            (month == java.util.Calendar.JANUARY && day <= 5)
+
+        if (!showBanner) {
+            binding.cardHomeNewyearBanner.visibility = View.GONE
+            return
+        }
+
+        binding.cardHomeNewyearBanner.visibility = View.VISIBLE
+        val isGreetingOpen = io.github.dovecoteescapee.byedpi.utility.NewYearGreetingDialog.isAvailableNow(cal)
+        binding.tvNyBannerAction.visibility = if (isGreetingOpen) View.VISIBLE else View.GONE
+
+        if (month == java.util.Calendar.DECEMBER) {
+            val targetYear = year + 1
+            val nextNy = java.util.Calendar.getInstance().apply {
+                set(java.util.Calendar.YEAR, targetYear)
+                set(java.util.Calendar.MONTH, java.util.Calendar.JANUARY)
+                set(java.util.Calendar.DAY_OF_MONTH, 1)
+                set(java.util.Calendar.HOUR_OF_DAY, 0)
+                set(java.util.Calendar.MINUTE, 0)
+                set(java.util.Calendar.SECOND, 0)
+                set(java.util.Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            val diffSec = ((nextNy - System.currentTimeMillis()) / 1000L).coerceAtLeast(0L)
+            val days = diffSec / 86400L
+            val hours = (diffSec % 86400L) / 3600L
+            val mins = (diffSec % 3600L) / 60L
+            val secs = diffSec % 60L
+
+            binding.tvNyBannerLabel.text = "До Нового $targetYear года осталось"
+            binding.tvNyBannerCountdown.text = if (days > 0L) {
+                String.format(java.util.Locale.US, "%dд · %02dч %02dм %02dс", days, hours, mins, secs)
+            } else {
+                String.format(java.util.Locale.US, "%02dч %02dм %02dс", hours, mins, secs)
+            }
+        } else {
+            binding.tvNyBannerLabel.text = "С прошедшим Новым $year годом!"
+            binding.tvNyBannerCountdown.text = "🎆 С праздником! Нажмите для салюта"
+        }
+    }
+
     private fun updateWinterOverlay() {
         val winter = io.github.dovecoteescapee.byedpi.utility.AppearanceManager.isWinterMode(this)
         binding.winterOverlay.visibility = if (winter) View.VISIBLE else View.GONE
@@ -3017,46 +3160,32 @@ class MainActivity : BaseActivity() {
     }
 
     private fun showSeasonalAnnouncements() {
-        val prefs = getSharedPreferences("seasonal_announcements", MODE_PRIVATE)
-        val cal = java.util.Calendar.getInstance()
-        val month = cal.get(java.util.Calendar.MONTH)
-        val day = cal.get(java.util.Calendar.DAY_OF_MONTH)
-        val isNewYearWindow =
-            (month == java.util.Calendar.DECEMBER && day == 31) ||
-                (month == java.util.Calendar.JANUARY && day == 1)
-
-        if (isNewYearWindow && !prefs.getBoolean("newyear_2026_2027_shown", false)) {
-            MaterialAlertDialogBuilder(this)
-                .setTitle("🎄 С Новым годом!")
-                .setMessage(
-                    "Поздравляем вас с наступающим (хотя для вас это может быть уже прошедший) Новым годом!\n\n" +
-                        "Желаем стабильного соединения, свободы в сети и побольше радостных моментов."
-                )
-                .setPositiveButton("С праздником!") { dialog, _ -> dialog.dismiss() }
-                .setOnDismissListener {
-                    prefs.edit().putBoolean("newyear_2026_2027_shown", true).apply()
-                    io.github.dovecoteescapee.byedpi.utility.AppearanceManager.setWinterMode(this, true)
-                    updateWinterOverlay()
-                }
-                .show()
+        // Не показываем поверх камуфляжа или пока не пройдена первичная настройка
+        val disguiseMode = CamouflageManager.getCurrentDisguise(this)
+        if (disguiseMode != CamouflageManager.DisguiseMode.DEFAULT &&
+            CamouflageManager.isFakeUiEnabled(this) &&
+            !CamouflageManager.isUnlockedInSession
+        ) {
+            return
+        }
+        if (!isLanguageSelected() || !isInitialSetupDone()) {
             return
         }
 
-        if (!prefs.getBoolean("winter_welcome_1_7newyear_shown", false)) {
-            MaterialAlertDialogBuilder(this)
-                .setTitle("❄️ Зимнее обновление!")
-                .setMessage(
-                    "Мы очень рады, что вы с нами!\n\n" +
-                        "Спасибо за поддержку и доверие — оставайтесь на связи без ограничений этой зимой."
-                )
-                .setPositiveButton("Отлично") { dialog, _ -> dialog.dismiss() }
-                .setOnDismissListener {
-                    prefs.edit().putBoolean("winter_welcome_1_7newyear_shown", true).apply()
-                    io.github.dovecoteescapee.byedpi.utility.AppearanceManager.setWinterMode(this, true)
-                    updateWinterOverlay()
-                    updateM3State()
-                }
-                .show()
+        val prefs = getSharedPreferences("seasonal_announcements", MODE_PRIVATE)
+        val isNewYearWindow = io.github.dovecoteescapee.byedpi.utility.NewYearGreetingDialog.isAvailableNow()
+
+        if (isNewYearWindow && !prefs.getBoolean("newyear_2026_2027_dec31_shown", false)) {
+            prefs.edit().putBoolean("newyear_2026_2027_dec31_shown", true).apply()
+            io.github.dovecoteescapee.byedpi.utility.NewYearGreetingDialog.show(
+                activity = this,
+                initialWinterChecked = true
+            ) { keepWinter ->
+                io.github.dovecoteescapee.byedpi.utility.AppearanceManager.setWinterMode(this, keepWinter)
+                updateWinterOverlay()
+                updateM3State()
+            }
+            return
         }
     }
 

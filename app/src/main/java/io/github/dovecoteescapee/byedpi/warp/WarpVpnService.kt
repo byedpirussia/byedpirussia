@@ -8,12 +8,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
+import android.net.IpPrefix
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.util.Log
+import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import io.github.dovecoteescapee.byedpi.R
 import io.github.dovecoteescapee.byedpi.activities.MainActivity
@@ -67,6 +69,57 @@ class WarpVpnService : VpnService() {
 
         const val PREF_WARP_IPV6_ENABLED = "pref_warp_ipv6_enabled"
         const val PREF_WARP_TG_FIX_ENABLED = "pref_warp_tg_fix_enabled"
+        const val PREF_WARP_EXCLUDE_LAN = "pref_warp_exclude_lan"
+        private const val WARP_GLOBAL_PREFS = "warp_config_prefs"
+
+        private val LAN_V4_SUBNETS = listOf(
+            "10.0.0.0" to 8,
+            "100.64.0.0" to 10,
+            "169.254.0.0" to 16,
+            "172.16.0.0" to 12,
+            "192.168.0.0" to 16,
+            "224.0.0.0" to 4,
+            "240.0.0.0" to 4
+        )
+
+        private val LAN_V6_SUBNETS = listOf(
+            "fc00::" to 7,
+            "fe80::" to 10,
+            "ff00::" to 8
+        )
+
+        // Exact complement of 0.0.0.0/0 minus LAN/local/multicast/reserved ranges (for Android 8-12 without excludeRoute)
+        private val PUBLIC_NON_LAN_V4_ROUTES = listOf(
+            "1.0.0.0" to 8, "2.0.0.0" to 7, "4.0.0.0" to 6, "8.0.0.0" to 7,
+            "11.0.0.0" to 8, "12.0.0.0" to 6, "16.0.0.0" to 4, "32.0.0.0" to 3,
+            "64.0.0.0" to 3, "96.0.0.0" to 6, "100.0.0.0" to 10,
+            "100.128.0.0" to 9, "101.0.0.0" to 8, "102.0.0.0" to 7, "104.0.0.0" to 5,
+            "112.0.0.0" to 5, "120.0.0.0" to 6, "124.0.0.0" to 7, "126.0.0.0" to 8,
+            "128.0.0.0" to 3, "160.0.0.0" to 5, "168.0.0.0" to 8, "169.0.0.0" to 9,
+            "169.128.0.0" to 10, "169.192.0.0" to 11, "169.224.0.0" to 12,
+            "169.240.0.0" to 13, "169.248.0.0" to 14, "169.252.0.0" to 15,
+            "169.255.0.0" to 16, "170.0.0.0" to 7, "172.0.0.0" to 12,
+            "172.32.0.0" to 11, "172.64.0.0" to 10, "172.128.0.0" to 9,
+            "173.0.0.0" to 8, "174.0.0.0" to 7, "176.0.0.0" to 4,
+            "192.0.0.0" to 9, "192.128.0.0" to 11, "192.160.0.0" to 13,
+            "192.169.0.0" to 16, "192.170.0.0" to 15, "192.172.0.0" to 14,
+            "192.176.0.0" to 12, "192.192.0.0" to 10, "193.0.0.0" to 8,
+            "194.0.0.0" to 7, "196.0.0.0" to 6, "200.0.0.0" to 5, "208.0.0.0" to 4
+        )
+
+        fun isWarpExcludeLanEnabled(context: Context): Boolean {
+            return context.applicationContext
+                .getSharedPreferences(WARP_GLOBAL_PREFS, Context.MODE_PRIVATE)
+                .getBoolean(PREF_WARP_EXCLUDE_LAN, false)
+        }
+
+        fun setWarpExcludeLanEnabled(context: Context, enabled: Boolean) {
+            context.applicationContext
+                .getSharedPreferences(WARP_GLOBAL_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(PREF_WARP_EXCLUDE_LAN, enabled)
+                .apply()
+        }
 
         fun isWarpIpv6Enabled(context: Context): Boolean {
             // По умолчанию выключено: предотвращает зависание Telegram и черный ход IPv6 в РФ
@@ -712,6 +765,7 @@ class WarpVpnService : VpnService() {
         val hasConfigIpv6 = finalParsed.addresses.any { it.contains(":") }
         val ipv6Enabled = isWarpIpv6Enabled(this@WarpVpnService) || hasConfigIpv6
         val tgFixEnabled = isWarpTgFixEnabled(this@WarpVpnService)
+        val excludeLanEnabled = isWarpExcludeLanEnabled(this@WarpVpnService)
 
         // Add Addresses (Фикс бага #6: гарантируем минимум один IPv4 адрес)
         var addedV4Address = false
@@ -734,9 +788,12 @@ class WarpVpnService : VpnService() {
             builder.addAddress("172.16.0.2", 32)
         }
 
-        // Add Routes (default route for VPN)
+        // Add Routes (default route for VPN, optionally excluding local LAN subnets)
         var hasV4 = false
         var hasV6 = false
+        val useNativeExclude = excludeLanEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        val useSplitNonLan = excludeLanEnabled && !useNativeExclude
+
         if (finalParsed.allowedIps.isNotEmpty()) {
             for (aip in finalParsed.allowedIps) {
                 try {
@@ -747,7 +804,13 @@ class WarpVpnService : VpnService() {
                         continue
                     }
                     val prefix = if (parts.size > 1) parts[1].trim().toInt() else if (isV6) 128 else 32
-                    builder.addRoute(ip, prefix)
+                    if (useSplitNonLan && !isV6 && ip == "0.0.0.0" && prefix == 0) {
+                        addPublicNonLanV4Routes(builder)
+                    } else if (useSplitNonLan && isV6 && (ip == "::" || ip == "0:0:0:0:0:0:0:0") && prefix == 0) {
+                        builder.addRoute("2000::", 3)
+                    } else {
+                        builder.addRoute(ip, prefix)
+                    }
                     if (isV6) hasV6 = true else hasV4 = true
                 } catch (e: Exception) {
                     Log.e(TAG, "Failed to parse allowed ip route: $aip", e)
@@ -755,15 +818,28 @@ class WarpVpnService : VpnService() {
             }
         }
 
-        if (!hasV4) builder.addRoute("0.0.0.0", 0)
+        if (!hasV4) {
+            if (useSplitNonLan) {
+                addPublicNonLanV4Routes(builder)
+            } else {
+                builder.addRoute("0.0.0.0", 0)
+            }
+        }
         if (ipv6Enabled) {
             if (!hasV6) {
                 try {
-                    builder.addRoute("::", 0)
+                    if (useSplitNonLan) {
+                        builder.addRoute("2000::", 3)
+                    } else {
+                        builder.addRoute("::", 0)
+                    }
                 } catch (e: Exception) {
                     Log.w(TAG, "IPv6 route not supported on interface", e)
                 }
             }
+        }
+        if (useNativeExclude) {
+            applyNativeLanExclusions(builder, includeIpv6 = ipv6Enabled)
         }
         // Важно для Telegram: при выключенном IPv6 НЕ добавляем IPv6 sink (fd00::2 + ::/0),
         // иначе IPv6-сокеты Telegram к дата-центрам 2001:b28:... молча глотаются в чёрную дыру
@@ -1056,6 +1132,41 @@ class WarpVpnService : VpnService() {
         } else {
             startForeground(FOREGROUND_SERVICE_ID, notification)
         }
+    }
+
+    private fun addPublicNonLanV4Routes(builder: Builder) {
+        for ((ip, prefix) in PUBLIC_NON_LAN_V4_ROUTES) {
+            try {
+                builder.addRoute(ip, prefix)
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to add public route $ip/$prefix: ${e.message}")
+            }
+        }
+        Log.i(TAG, "Applied split non-LAN IPv4 routes (${PUBLIC_NON_LAN_V4_ROUTES.size} blocks)")
+    }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun applyNativeLanExclusions(builder: Builder, includeIpv6: Boolean) {
+        var applied = 0
+        for ((ip, prefix) in LAN_V4_SUBNETS) {
+            try {
+                builder.excludeRoute(IpPrefix(InetAddress.getByName(ip), prefix))
+                applied++
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to exclude LAN IPv4 route $ip/$prefix: ${e.message}")
+            }
+        }
+        if (includeIpv6) {
+            for ((ip, prefix) in LAN_V6_SUBNETS) {
+                try {
+                    builder.excludeRoute(IpPrefix(InetAddress.getByName(ip), prefix))
+                    applied++
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to exclude LAN IPv6 route $ip/$prefix: ${e.message}")
+                }
+            }
+        }
+        Log.i(TAG, "Applied native Android 13+ LAN route exclusions: $applied subnets (ipv6=$includeIpv6)")
     }
 
     private suspend fun resolveEndpointToIp(endpoint: String?): String? {

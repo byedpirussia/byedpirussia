@@ -449,6 +449,12 @@
     <string name="home_warp_config_count">%1$s (%2$d в списке)</string>
     <string name="home_warp_protocol_label">Протокол</string>
     <string name="home_warp_only_awg">Только AWG в v%1$s</string>
+    <string name="home_warp_exclude_lan_title">Исключение для LAN (локальной сети)</string>
+    <string name="home_warp_exclude_lan_sub">Роутер, ПК, ТВ и устройства в Wi-Fi идут напрямую</string>
+    <string name="home_warp_exclude_lan_enabled">Исключение LAN включено</string>
+    <string name="home_warp_exclude_lan_disabled">Исключение LAN отключено</string>
+    <string name="home_warp_exclude_lan_enabled_reconnecting">Исключение LAN включено · переподключаю WARP…</string>
+    <string name="home_warp_exclude_lan_disabled_reconnecting">Исключение LAN отключено · переподключаю WARP…</string>
     <string name="home_warp_not_working_btn">Не работает WARP? Нажми сюда!</string>
     <string name="home_warp_preset_unavailable">Недоступно в загрузчике v%1$s</string>
     <string name="home_warp_subtitle_loader">WARP • загрузчик %1$s</string>

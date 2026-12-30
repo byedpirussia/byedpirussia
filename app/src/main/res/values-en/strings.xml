@@ -449,6 +449,12 @@
     <string name="home_warp_config_count">%1$s (%2$d saved)</string>
     <string name="home_warp_protocol_label">Protocol</string>
     <string name="home_warp_only_awg">AWG only in v%1$s</string>
+    <string name="home_warp_exclude_lan_title">Exclude LAN (local network)</string>
+    <string name="home_warp_exclude_lan_sub">Router, PC, TV and local Wi-Fi devices bypass VPN</string>
+    <string name="home_warp_exclude_lan_enabled">LAN exclusion enabled</string>
+    <string name="home_warp_exclude_lan_disabled">LAN exclusion disabled</string>
+    <string name="home_warp_exclude_lan_enabled_reconnecting">LAN exclusion enabled · reconnecting WARP…</string>
+    <string name="home_warp_exclude_lan_disabled_reconnecting">LAN exclusion disabled · reconnecting WARP…</string>
     <string name="home_warp_not_working_btn">WARP not working? Tap here!</string>
     <string name="home_warp_preset_unavailable">Not available in loader v%1$s</string>
     <string name="home_warp_subtitle_loader">WARP • loader %1$s</string>

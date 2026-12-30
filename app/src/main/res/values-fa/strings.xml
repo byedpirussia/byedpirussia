@@ -449,6 +449,12 @@
     <string name="home_warp_config_count">%1$s (%2$d در لیست)</string>
     <string name="home_warp_protocol_label">پروتکل</string>
     <string name="home_warp_only_awg">فقط AWG در نسخه v%1$s</string>
+    <string name="home_warp_exclude_lan_title">استثنا برای شبکه محلی (LAN)</string>
+    <string name="home_warp_exclude_lan_sub">روتر، رایانه، تلویزیون و دستگاه‌های Wi-Fi مستقیم متصل می‌شوند</string>
+    <string name="home_warp_exclude_lan_enabled">استثنای شبکه محلی فعال شد</string>
+    <string name="home_warp_exclude_lan_disabled">استثنای شبکه محلی غیرفعال شد</string>
+    <string name="home_warp_exclude_lan_enabled_reconnecting">استثنای LAN فعال شد · در حال اتصال مجدد WARP…</string>
+    <string name="home_warp_exclude_lan_disabled_reconnecting">استثنای LAN غیرفعال شد · در حال اتصال مجدد WARP…</string>
     <string name="home_warp_not_working_btn">WARP کار نمی‌کند؟ اینجا بزنید!</string>
     <string name="home_warp_preset_unavailable">در لودر v%1$s پشتیبانی نمی‌شود</string>
     <string name="home_warp_subtitle_loader">WARP • لودر %1$s</string>

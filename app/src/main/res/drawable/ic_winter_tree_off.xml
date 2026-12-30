@@ -6,13 +6,35 @@
     <!-- Trunk -->
     <path
         android:fillColor="#5D4037"
-        android:pathData="M21,38h6v6h-6z" />
-    <!-- Tree tiers (unlit muted green) -->
+        android:pathData="M21,38.5h6v5.5c0,0.8 -0.7,1.5 -1.5,1.5h-3c-0.8,0 -1.5,-0.7 -1.5,-1.5z" />
+    <!-- Bottom Tier (Frosty Muted Pine) -->
     <path
-        android:fillColor="#375A46"
-        android:pathData="M24,6 L14,19 L19,19 L11,29 L17,29 L9,38 L39,38 L31,29 L37,29 L29,19 L34,19 Z" />
-    <!-- Unlit star -->
+        android:fillColor="#264738"
+        android:pathData="M24,22 L8.5,39.2 C7.8,40 8.4,41 9.4,41 L38.6,41 C39.6,41 40.2,40 39.5,39.2 Z" />
+    <!-- Middle Tier -->
     <path
-        android:fillColor="#78909C"
-        android:pathData="M24,2 L25.5,5.5 L29,5.8 L26.3,8.1 L27.1,11.5 L24,9.7 L20.9,11.5 L21.7,8.1 L19,5.8 L22.5,5.5 Z" />
+        android:fillColor="#315C49"
+        android:pathData="M24,14 L11,29.8 C10.4,30.5 10.9,31.5 11.9,31.5 L36.1,31.5 C37.1,31.5 37.6,30.5 37,29.8 Z" />
+    <!-- Top Tier -->
+    <path
+        android:fillColor="#3D6E59"
+        android:pathData="M24,7.5 L14.5,19.8 C13.9,20.5 14.5,21.5 15.4,21.5 L32.6,21.5 C33.5,21.5 34.1,20.5 33.5,19.8 Z" />
+    <!-- Frosted Snow Caps -->
+    <path
+        android:fillColor="#B0BEC5"
+        android:pathData="M15.4,21.5 Q18.5,20.2 21.5,21.5 Q24,20.4 26.5,21.5 Q29.5,20.2 32.6,21.5 L31.6,19.9 Q28.2,18.9 24,19.9 Q19.8,18.9 16.4,19.9 Z" />
+    <path
+        android:fillColor="#B0BEC5"
+        android:pathData="M12.2,31.5 Q16.2,29.9 20.4,31.5 Q24,30.2 27.6,31.5 Q31.8,29.9 35.8,31.5 L34.7,29.8 Q30.2,28.7 24,29.9 Q17.8,28.7 13.3,29.8 Z" />
+    <!-- Unlit Frost-Silver Star -->
+    <path
+        android:fillColor="#90A4AE"
+        android:pathData="M24,1.6 L25.6,5.1 L29.4,5.5 L26.5,8.0 L27.3,11.7 L24,9.8 L20.7,11.7 L21.5,8.0 L18.6,5.5 L22.4,5.1 Z" />
+    <!-- Unlit Dim Ornaments -->
+    <path android:fillColor="#607D8B" android:pathData="M20.5,16.5 m-1.9,0 a1.9,1.9 0 1,0 3.8,0 a1.9,1.9 0 1,0 -3.8,0" />
+    <path android:fillColor="#607D8B" android:pathData="M27.6,23.2 m-1.9,0 a1.9,1.9 0 1,0 3.8,0 a1.9,1.9 0 1,0 -3.8,0" />
+    <path android:fillColor="#607D8B" android:pathData="M17.5,27.0 m-1.9,0 a1.9,1.9 0 1,0 3.8,0 a1.9,1.9 0 1,0 -3.8,0" />
+    <path android:fillColor="#607D8B" android:pathData="M25.5,33.5 m-1.9,0 a1.9,1.9 0 1,0 3.8,0 a1.9,1.9 0 1,0 -3.8,0" />
+    <path android:fillColor="#607D8B" android:pathData="M15.4,36.2 m-1.9,0 a1.9,1.9 0 1,0 3.8,0 a1.9,1.9 0 1,0 -3.8,0" />
+    <path android:fillColor="#607D8B" android:pathData="M32.4,36.0 m-1.9,0 a1.9,1.9 0 1,0 3.8,0 a1.9,1.9 0 1,0 -3.8,0" />
 </vector>
